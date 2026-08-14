@@ -1,0 +1,13 @@
+.env
+data/
+fotos/
+# tls/: Skripte (mkcert.sh, site.conf) werden eingecheckt, aber KEINE Zertifikate.
+tls/*.crt
+tls/*.key
+tls/*.srl
+__pycache__/
+*.pyc
+*.bak*
+.DS_Store
+._*
+docs/screenshots/*.orig

@@ -1,0 +1,201 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Regalratte — Anleitung</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Instrument+Serif&family=Archivo:wght@400;600;700;800&family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+:root{
+  --ink:#08080A;--ink-2:#101014;--ink-3:#17171D;--line:#26262E;
+  --paper:#EDEAE3;--dim:#9A978F;--faint:#5E5C58;
+  --amber:#E9A13B;--uhd:#5AA9FF;--ok:#6FB98F;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+html{scroll-behavior:smooth}
+body{background:var(--ink);color:var(--paper);font-family:'Archivo',system-ui,sans-serif;
+  line-height:1.6;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
+.wrap{max-width:1000px;margin:0 auto;padding:0 22px 80px}
+a{color:var(--amber);text-decoration:none}
+a:hover{text-decoration:underline}
+h1,h2,h3{font-family:'Instrument Serif',serif;font-weight:400;line-height:1.15}
+
+/* Kopf / Hero */
+.top{position:sticky;top:0;z-index:10;background:rgba(8,8,10,.86);backdrop-filter:blur(10px);
+  border-bottom:1px solid var(--line);padding:12px 22px;display:flex;align-items:center;gap:12px}
+.top .marke{font-family:'Instrument Serif',serif;font-size:22px}
+.top .zur-app{margin-left:auto;font-family:'JetBrains Mono',monospace;font-size:12px;
+  border:1px solid var(--line);border-radius:8px;padding:7px 13px;color:var(--paper)}
+.top .zur-app:hover{border-color:var(--amber);color:var(--amber);text-decoration:none}
+.hero{padding:64px 0 40px;border-bottom:1px solid var(--line);margin-bottom:44px}
+.hero h1{font-size:clamp(38px,7vw,66px);letter-spacing:-.01em}
+.hero .pitch{font-size:clamp(17px,2.4vw,22px);color:var(--dim);max-width:640px;margin-top:18px}
+.hero .kicker{font-family:'JetBrains Mono',monospace;font-size:11px;letter-spacing:.18em;
+  text-transform:uppercase;color:var(--amber);margin-bottom:18px}
+
+section{margin:0 0 54px;scroll-margin-top:70px}
+section > h2{font-size:clamp(26px,4vw,36px);margin-bottom:8px}
+section > .unter{color:var(--dim);margin-bottom:22px;max-width:680px}
+
+/* Screenshots */
+.shots{display:grid;gap:26px}
+.shot figure{border:1px solid var(--line);border-radius:16px;overflow:hidden;background:var(--ink-2)}
+.shot img{display:block;width:100%;height:auto}
+.shot figcaption{padding:12px 16px;font-size:14px;color:var(--dim);border-top:1px solid var(--line)}
+.shot figcaption b{color:var(--paper);font-weight:700}
+
+/* Feature-Grid */
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:14px}
+.karte{background:var(--ink-2);border:1px solid var(--line);border-radius:14px;padding:18px}
+.karte h3{font-size:20px;margin-bottom:6px;color:var(--paper)}
+.karte p{font-size:14px;color:var(--dim)}
+.karte .ic{font-family:'JetBrains Mono',monospace;font-size:11px;color:var(--amber);
+  letter-spacing:.1em;text-transform:uppercase;display:block;margin-bottom:9px}
+
+/* Wege / nummerierte Karten */
+.wege{display:grid;gap:14px}
+.weg{background:var(--ink-2);border:1px solid var(--line);border-radius:14px;padding:18px 20px;
+  display:flex;gap:16px;align-items:flex-start}
+.weg .nr{font-family:'Instrument Serif',serif;font-size:34px;color:var(--amber);line-height:1;min-width:34px}
+.weg h3{font-size:19px;margin-bottom:4px}
+.weg p{font-size:14px;color:var(--dim)}
+.tag{display:inline-block;font-family:'JetBrains Mono',monospace;font-size:10px;letter-spacing:.08em;
+  border:1px solid var(--line);border-radius:6px;padding:2px 7px;color:var(--dim);margin-left:8px;vertical-align:middle}
+.tag.gratis{color:var(--ok);border-color:rgba(111,185,143,.4)}
+.tag.nerd{color:var(--uhd);border-color:rgba(90,169,255,.4)}
+
+pre{background:#000;border:1px solid var(--line);border-radius:12px;padding:16px 18px;overflow:auto;
+  font-family:'JetBrains Mono',monospace;font-size:13px;color:var(--paper);line-height:1.7}
+pre .c{color:var(--faint)}
+.hinweis{border-left:3px solid var(--amber);background:rgba(233,161,59,.06);
+  padding:12px 16px;border-radius:0 10px 10px 0;color:var(--dim);font-size:14px;margin-top:16px}
+.hinweis b{color:var(--paper)}
+
+.doppel{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+@media(max-width:640px){.doppel{grid-template-columns:1fr}}
+
+footer{border-top:1px solid var(--line);padding-top:26px;color:var(--faint);font-size:13px}
+footer a{color:var(--dim)}
+.modul{display:block;background:linear-gradient(135deg,rgba(233,161,59,.12),rgba(233,161,59,.03));
+  border:1px solid rgba(233,161,59,.35);border-radius:14px;padding:20px;margin-top:6px}
+.modul .ic{font-family:'JetBrains Mono',monospace;font-size:11px;letter-spacing:.1em;
+  text-transform:uppercase;color:var(--amber)}
+.modul h3{font-size:22px;margin:6px 0}
+</style>
+</head>
+<body>
+
+<div class="top">
+  <span class="marke">Regalratte</span>
+  <a class="zur-app" href="/">← Zur App</a>
+</div>
+
+<div class="wrap">
+
+  <header class="hero">
+    <div class="kicker">Anleitung &amp; Überblick</div>
+    <h1>Deine Filmsammlung,<br>durchsuchbar.</h1>
+    <p class="pitch">Fotografier eine Hülle — Regalratte erkennt den Film, holt Poster und
+      Daten von TMDB und sagt dir, wo er ins Regal gehört. Selbstgehostet, kein Cloud-Zwang.</p>
+  </header>
+
+  <section id="bilder">
+    <h2>So sieht's aus</h2>
+    <p class="unter">Dein physisches Regal als digitale, durchsuchbare Ansicht.</p>
+    <div class="shots">
+      <div class="shot"><figure><img src="/doku-img/01-regal-uebersicht.jpg" alt="Regal-Übersicht" loading="lazy">
+        <figcaption><b>Regal-Ansicht.</b> Türme, Ebenen und Fächer mit Cover-Bildern und 4K/BD-Badges — 388 belegt, 118 frei.</figcaption></figure></div>
+      <div class="shot"><figure><img src="/doku-img/02-mouseover-cover.jpg" alt="Mouseover-Cover" loading="lazy">
+        <figcaption><b>Mouseover.</b> Über ein Fach fahren zeigt das große Cover; ein Klick öffnet die Detailseite.</figcaption></figure></div>
+      <div class="shot"><figure><img src="/doku-img/03-detailseite.jpg" alt="Detailseite" loading="lazy">
+        <figcaption><b>Detailseite.</b> Poster, Beschreibung, Tonspuren, Laufzeit — und exakt „steht in Turm 3, Ebene 1, Platz 2".</figcaption></figure></div>
+      <div class="shot"><figure><img src="/doku-img/04-suche-katalog.jpg" alt="Suche und Katalog" loading="lazy">
+        <figcaption><b>Suche &amp; Katalog.</b> Volltextsuche über Titel, Regie, Cast, Genre, EAN — mit Filtern und allen Covern.</figcaption></figure></div>
+      <div class="shot"><figure><img src="/doku-img/05-einstellungen.jpg" alt="Einstellungen" loading="lazy">
+        <figcaption><b>Einstellungen.</b> Keine Black-Box: KI-Zugang, Prompts und Dienste legst du selbst fest.</figcaption></figure></div>
+    </div>
+  </section>
+
+  <section id="features">
+    <h2>Was es kann</h2>
+    <div class="grid">
+      <div class="karte"><span class="ic">Scannen</span><h3>Erkennen</h3><p>Hülle fotografieren — Film wird automatisch erkannt (Barcode, OCR, optional KI-Bildmodell).</p></div>
+      <div class="karte"><span class="ic">Regal</span><h3>Cover-Ansicht</h3><p>Dein Regal digital, mit Postern. Mouseover für groß, Klick für Details.</p></div>
+      <div class="karte"><span class="ic">Boxen</span><h3>Sammlungen</h3><p>Eine Box zählt als ein Eintrag, aber jeder enthaltene Film wird einzeln aufgelöst und verlinkt.</p></div>
+      <div class="karte"><span class="ic">Reihen</span><h3>Lücken finden</h3><p>Die App zeigt, welche Teile einer Filmreihe dir noch fehlen.</p></div>
+      <div class="karte"><span class="ic">Einräumen</span><h3>Assistent</h3><p>Beim Erfassen nennt dir die App den nächsten freien Platz mit dem wenigsten Aufwand.</p></div>
+      <div class="karte"><span class="ic">Regalscan</span><h3>Foto ist Master</h3><p>Ein Brett fotografieren — Fach für Fach wird die Ist-Belegung abgeglichen.</p></div>
+      <div class="karte"><span class="ic">Sortieren</span><h3>Verschieben</h3><p>Per Drag &amp; Drop umsortieren, Lücken einfügen — mit Rückgängig-Funktion.</p></div>
+      <div class="karte"><span class="ic">Aufbau</span><h3>Türme &amp; Module</h3><p>Regale anlegen, benennen, erweitern und neu nummerieren.</p></div>
+      <div class="karte"><span class="ic">Wunschliste</span><h3>Preisalarm</h3><p>Wunschfilme sammeln, optional Push aufs Handy, wenn der Preis fällt.</p></div>
+      <div class="karte"><span class="ic">Jellyfin</span><h3>Direkt abspielen</h3><p>Hast du den Film digital, springt ein Knopf direkt in deinen Medienserver.</p></div>
+    </div>
+  </section>
+
+  <section id="erkennung">
+    <h2>Wie erkannt wird</h2>
+    <p class="unter">Im Einstellungs-Menü wählst du den Weg — von kostenlos bis pixelgenau.</p>
+    <div class="wege">
+      <div class="weg"><span class="nr">1</span><div>
+        <h3>Keine KI <span class="tag gratis">gratis</span></h3>
+        <p>Barcode-Decoder (EAN → jpc.de) plus Tesseract-OCR und Textabgleich gegen TMDB. Kein Schlüssel nötig. Ein lesbarer Rückseiten-Barcode liefert den zuverlässigsten Treffer.</p></div></div>
+      <div class="weg"><span class="nr">2</span><div>
+        <h3>Eigene KI</h3>
+        <p>Anthropic (Claude), OpenAI (GPT), Google (Gemini) oder lokales Ollama. API-Key hinterlegen, der Container macht die Bilderkennung selbst — inklusive Test-Knopf.</p></div></div>
+      <div class="weg"><span class="nr">3</span><div>
+        <h3>Mac-CLI <span class="tag nerd">für Nerds</span></h3>
+        <p>Mit Mac und Claude-Abo: Apple Vision fürs OCR plus die Claude-CLI für den Vision-Schritt — ganz ohne API-Kosten. Details in <a href="https://github.com/">docs/bilderkennung.md</a>.</p></div></div>
+    </div>
+  </section>
+
+  <section id="start">
+    <h2>Schnellstart</h2>
+    <p class="unter">Docker + Docker Compose vorausgesetzt.</p>
+    <pre><span class="c"># Repo holen, Konfiguration anlegen</span>
+git clone &lt;REPO-URL&gt; regalratte &amp;&amp; cd regalratte
+cp .env.example .env
+<span class="c"># .env ausfüllen: DB_PASS, API_PASS, JWT_SECRET erzeugen,</span>
+<span class="c"># TMDB_TOKEN eintragen (kostenlos auf themoviedb.org)</span>
+
+docker compose -f docker-compose.local.yml up -d --build</pre>
+    <p style="margin-top:14px">Dann im Browser: <a href="http://localhost:5444">http://localhost:5444</a></p>
+  </section>
+
+  <section id="iphone">
+    <h2>Kamera am iPhone</h2>
+    <p class="unter">iOS gibt die Kamera nur über HTTPS frei. Regalratte bringt Zertifikat und TLS-Dienst mit.</p>
+    <div class="doppel">
+      <div>
+        <pre><span class="c"># Zertifikat für deine Server-IP erzeugen</span>
+RR_HOST=192.168.1.50 sh tls/mkcert.sh
+<span class="c"># HTTPS-Dienst starten</span>
+docker compose -f docker-compose.local.yml \
+  --profile https up -d</pre>
+      </div>
+      <div class="hinweis">Am iPhone <b>https://&lt;ip&gt;:5445</b> öffnen, das Zertifikat installieren und —
+        der Schritt, den fast alle vergessen — unter <b>Einstellungen → Allgemein → Info →
+        Zertifikatsvertrauenseinstellungen</b> das Vertrauen einschalten. Volle Anleitung:
+        <a href="https://github.com/">docs/https-iphone.md</a>.</div>
+    </div>
+  </section>
+
+  <section id="module">
+    <h2>Die Regale zum Drucken</h2>
+    <a class="modul" href="https://makerworld.com/de/models/1504584-stackable-bluray-dvd-case-shelves" target="_blank" rel="noopener">
+      <span class="ic">MakerWorld · 3D-Druck</span>
+      <h3>Stackable Blu-ray / DVD Case Shelves</h3>
+      <span style="color:var(--dim);font-size:14px">Stapelbare Module, 8 Fächer je Modul, Türme frei kombinierbar → makerworld.com</span>
+    </a>
+  </section>
+
+  <footer>
+    <p><b style="color:var(--paper)">Lizenzen:</b> Programmcode GNU AGPL-3.0 · 3D-Modelle CC BY-NC 4.0.</p>
+    <p style="margin-top:8px">Diese Anwendung nutzt die TMDB-API, ist aber von TMDB weder unterstützt noch zertifiziert.
+      Poster und Metadaten von <a href="https://www.themoviedb.org/" target="_blank" rel="noopener">The Movie Database (TMDB)</a>.</p>
+    <p style="margin-top:16px"><a href="/">← Zurück zur App</a></p>
+  </footer>
+
+</div>
+</body>
+</html>

@@ -1,0 +1,44 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#20202c"/>
+      <stop offset="1" stop-color="#111119"/>
+    </linearGradient>
+    <radialGradient id="disc" cx="0.36" cy="0.30" r="0.85">
+      <stop offset="0" stop-color="#f2f4fa"/>
+      <stop offset="0.5" stop-color="#c7ccda"/>
+      <stop offset="1" stop-color="#8f95a8"/>
+    </radialGradient>
+  </defs>
+
+  <rect width="512" height="512" rx="116" fill="url(#bg)"/>
+
+  <!-- Ohren -->
+  <circle cx="172" cy="152" r="54" fill="url(#disc)"/>
+  <circle cx="172" cy="152" r="27" fill="#e9a13b"/>
+  <circle cx="340" cy="152" r="54" fill="url(#disc)"/>
+  <circle cx="340" cy="152" r="27" fill="#e9a13b"/>
+
+  <!-- Kopf = Blu-ray-Scheibe -->
+  <circle cx="256" cy="290" r="152" fill="url(#disc)"/>
+  <!-- Sheen-Bogen -->
+  <path d="M150 200 A152 152 0 0 1 372 196" fill="none" stroke="#ffffff" stroke-width="14" stroke-linecap="round" opacity="0.35"/>
+  <!-- Disc-Innenring + Loch (= Nase) -->
+  <circle cx="256" cy="290" r="48" fill="none" stroke="#8f95a8" stroke-width="6" opacity="0.65"/>
+  <circle cx="256" cy="290" r="23" fill="#14141b"/>
+  <circle cx="256" cy="290" r="9" fill="#e9a13b"/>
+
+  <!-- Auge -->
+  <circle cx="205" cy="248" r="17" fill="#14141b"/>
+  <circle cx="211" cy="242" r="5.5" fill="#ffffff" opacity="0.95"/>
+
+  <!-- Schnurrhaare -->
+  <g stroke="#6b7080" stroke-width="5" stroke-linecap="round" opacity="0.8">
+    <line x1="286" y1="292" x2="392" y2="272"/>
+    <line x1="288" y1="302" x2="396" y2="306"/>
+    <line x1="286" y1="312" x2="388" y2="342"/>
+  </g>
+
+  <!-- Ringel-Schwanz -->
+  <path d="M388 372 q76 22 66 96 q-9 48 -58 46" fill="none" stroke="#e9a13b" stroke-width="17" stroke-linecap="round"/>
+</svg>

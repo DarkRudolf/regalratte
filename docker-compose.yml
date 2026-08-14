@@ -1,0 +1,93 @@
+services:
+
+  db:
+    image: postgres:16-alpine
+    container_name: fs-db
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: filmsammlung
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: ${DB_PASS}
+      TZ: Europe/Berlin
+    volumes:
+      - ./data/pg:/var/lib/postgresql/data
+      - ./db:/docker-entrypoint-initdb.d:ro
+    ports:
+      - "127.0.0.1:5442:5432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d filmsammlung"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+  # Liefert das komplette CRUD als REST-API direkt aus Postgres.
+  # Spart eine ganze Backend-Schicht -- FastAPI macht nur das Schlaue.
+  rest:
+    image: postgrest/postgrest:v12.2.3
+    container_name: fs-rest
+    restart: unless-stopped
+    depends_on:
+      db: { condition: service_healthy }
+    environment:
+      PGRST_DB_URI: postgres://fs_api:${API_PASS}@db:5432/filmsammlung
+      PGRST_DB_SCHEMAS: film
+      PGRST_DB_ANON_ROLE: fs_api
+      PGRST_JWT_SECRET: ${JWT_SECRET}
+      PGRST_OPENAPI_SERVER_PROXY_URI: http://127.0.0.1:5443   # ggf. auf deine Server-IP anpassen
+      PGRST_DB_MAX_ROWS: 500
+    ports:
+      - "5443:3000"
+
+  # Erfassung: Foto-Upload, Warteschlange, spaeter Lookup-Kette.
+  # Liefert auch die PWA selbst aus -- ein Container weniger.
+  # ⚠️ network_mode: host ist auf dieser Synology Pflicht, nicht Geschmack.
+  # Bridge-Container haben hier KEIN Internet -- weder DNS noch TCP nach
+  # draussen. Ohne Host-Netz scheitert jeder TMDB-Aufruf. Gleiches Muster
+  # wie beim nas-gpu-Container.
+  api:
+    build:
+      context: ./api
+      network: host          # Build-Container auf der Syno haben kein DNS
+    container_name: fs-api
+    restart: unless-stopped
+    depends_on:
+      db: { condition: service_healthy }
+    network_mode: host
+    command: ["uvicorn","main:app","--host","0.0.0.0","--port","5444","--proxy-headers"]
+    environment:
+      DB_DSN: postgres://fs_api:${API_PASS}@127.0.0.1:5442/filmsammlung
+      FOTO_PFAD: /fotos
+      TMDB_TOKEN: ${TMDB_TOKEN}
+      GRUPPEN_SEKUNDEN: "20"
+      # Push aufs iPhone, wenn ein Wunschpreis faellt. Schluessel kommen aus
+      # der .env, nie ins Vault -- gehoeren in Vaultwarden.
+      BARK_URL: ${BARK_URL:-}
+      BARK_KEY: ${BARK_KEY:-}
+      # Jellyfin-Bibliotheken nur zum Lesen. Kein API-Schluessel noetig --
+      # die Ordnernamen der Rips reichen fuer den Abgleich, und ein
+      # schreibender Zugriff auf den Medienserver waere hier fehl am Platz.
+      JELLYFIN_PFAD: /jellyfin
+      # Jellyfin laeuft auf dem Mac mini, nicht auf der Synology -- die Syno
+      # hat noch eine zweite Instanz, die hier NICHT gemeint ist.
+      JELLYFIN_URL: ${JELLYFIN_URL:-}
+      JELLYFIN_KEY: ${JELLYFIN_KEY:-}
+      TZ: Europe/Berlin
+    volumes:
+      - ./data/fotos:/fotos
+      - ./tls:/tls:ro          # Zertifikat zum Herunterladen aufs iPhone
+      - "/volume1/Filme Sammlung/Video:/jellyfin/Blu-ray:ro"
+      - "/volume1/Videos/4K Filme/Video:/jellyfin/UHD:ro"
+
+  # TLS-Abschluss. Ohne HTTPS kein getUserMedia, also kein Live-Sucher --
+  # iOS zwingt dich sonst bei JEDEM Foto durch "Foto verwenden".
+  tls:
+    image: nginx:alpine
+    container_name: fs-tls
+    restart: unless-stopped
+    depends_on: [api]
+    network_mode: host
+    volumes:
+      - ./tls/site.conf:/etc/nginx/conf.d/default.conf:ro
+      - ./tls:/tls:ro
+      - "/volume1/Filme Sammlung/Video:/jellyfin/Blu-ray:ro"
+      - "/volume1/Videos/4K Filme/Video:/jellyfin/UHD:ro"

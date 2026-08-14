@@ -1,0 +1,4 @@
+# Zertifikate und Schluessel NICHT einchecken -- werden lokal per mkcert.sh erzeugt.
+*.crt
+*.key
+*.srl

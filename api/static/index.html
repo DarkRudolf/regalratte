@@ -1,0 +1,1861 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Filme">
+<meta name="theme-color" content="#08080A">
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="icon" type="image/svg+xml" href="/logo.svg">
+<link rel="icon" type="image/png" sizes="512x512" href="/icon.png">
+<link rel="shortcut icon" href="/icon.png">
+<link rel="apple-touch-icon" href="/icon.png">
+<title>Regalratte</title>
+<link href="https://fonts.googleapis.com/css2?family=Instrument+Serif&family=Archivo:wght@400;600;700;800&family=Instrument+Sans:wght@400;500;600&family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+:root{
+  --ink:#08080A;--ink-2:#101014;--ink-3:#17171D;--line:#26262E;
+  --paper:#EDEAE3;--dim:#9A978F;--faint:#5E5C58;
+  --amber:#E9A13B;--uhd:#5AA9FF;--alert:#E0603C;--ok:#6FB98F;
+}
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+html,body{height:100%}
+body{
+  background:var(--ink);color:var(--paper);font-family:'Archivo',system-ui,sans-serif;
+  display:flex;flex-direction:column;overflow:hidden;
+  height:100dvh;                 /* dynamische Viewport-Hoehe: Tab-Leiste bleibt sichtbar */
+  padding-top:env(safe-area-inset-top);padding-bottom:env(safe-area-inset-bottom);
+}
+header{padding:12px 18px 6px;flex:none;display:flex;align-items:baseline;gap:10px}
+header h1{font-family:'Instrument Serif',serif;font-size:23px;font-weight:400}
+header .z{margin-left:auto;font-family:'JetBrains Mono',monospace;font-size:10px;color:var(--faint);letter-spacing:.07em;text-align:right;line-height:1.5}
+header .z b{color:var(--paper);font-weight:500}
+main{flex:1;overflow-y:auto;padding:0 14px 16px;-webkit-overflow-scrolling:touch}
+
+/* ---------------- Sucher ---------------- */
+.cam{position:relative;border-radius:18px;overflow:hidden;background:#000;
+  border:1px solid var(--line);aspect-ratio:3/4;display:flex;align-items:center;justify-content:center}
+.cam video{width:100%;height:100%;object-fit:cover;display:block}
+.cam.aus video{display:none}
+.frame{position:absolute;inset:34px 26px 96px;pointer-events:none}
+.frame span{position:absolute;width:26px;height:26px;border:2px solid var(--amber);opacity:.85}
+.frame span:nth-child(1){top:0;left:0;border-right:0;border-bottom:0;border-radius:7px 0 0 0}
+.frame span:nth-child(2){top:0;right:0;border-left:0;border-bottom:0;border-radius:0 7px 0 0}
+.frame span:nth-child(3){bottom:0;left:0;border-right:0;border-top:0;border-radius:0 0 0 7px}
+.frame span:nth-child(4){bottom:0;right:0;border-left:0;border-top:0;border-radius:0 0 7px 0}
+.stand{position:absolute;top:12px;left:0;right:0;text-align:center;
+  font-family:'JetBrains Mono',monospace;font-size:10px;letter-spacing:.09em;
+  text-transform:uppercase;color:var(--ok);text-shadow:0 1px 6px #000}
+.stand.warn{color:var(--amber)}
+.zaehlblase{position:absolute;top:10px;right:12px;font-family:'JetBrains Mono',monospace;
+  font-size:12px;font-weight:700;background:rgba(0,0,0,.6);border:1px solid rgba(255,255,255,.28);
+  padding:5px 10px;border-radius:999px;backdrop-filter:blur(6px)}
+.ausloese{position:absolute;bottom:0;left:0;right:0;height:96px;
+  background:linear-gradient(transparent,rgba(0,0,0,.85) 55%);
+  display:flex;align-items:center;justify-content:center}
+.ausloeser{width:72px;height:72px;border-radius:50%;border:3px solid rgba(255,255,255,.9);
+  background:transparent;display:flex;align-items:center;justify-content:center;padding:0}
+.ausloeser i{width:58px;height:58px;border-radius:50%;background:var(--paper);display:block;transition:transform .1s}
+.ausloeser:active i{transform:scale(.86)}
+.ausloeser:disabled{opacity:.35}
+.blitz{position:absolute;inset:0;background:#fff;opacity:0;pointer-events:none}
+.blitz.an{animation:blink .22s ease-out}
+@keyframes blink{0%{opacity:.85}100%{opacity:0}}
+.kein-cam{padding:26px 20px;text-align:center;color:var(--dim);font-size:13px;line-height:1.6}
+.kein-cam b{color:var(--paper)}
+
+.strip{display:flex;gap:6px;margin-top:10px;overflow-x:auto;min-height:2px}
+.strip img{width:50px;height:66px;object-fit:cover;border-radius:7px;border:1px solid #3A3A46;flex:none}
+.strip img:first-child{border-color:var(--amber)}
+
+.knoepfe{display:flex;gap:8px;margin-top:10px}
+.knoepfe button{flex:1;padding:15px;border-radius:13px;border:1px solid var(--line);
+  background:var(--ink-2);color:var(--dim);font-family:'Archivo',sans-serif;font-size:14px;font-weight:600}
+.knoepfe button.haupt{background:var(--amber);color:#150C02;border-color:var(--amber);font-weight:700;flex:1.6}
+.knoepfe button:disabled{opacity:.35}
+
+.bar{height:3px;border-radius:2px;background:#22222C;overflow:hidden;margin-top:10px}
+.bar i{display:block;height:100%;background:var(--uhd);width:0;transition:width .3s}
+.hint{font-size:12px;color:var(--dim);line-height:1.5;margin-top:8px}
+.hint.warn{color:#F0CB93} .hint.bad{color:#F0A896}
+/* Schnellpruefung: ein Bild, ein Tipp */
+.sp{display:flex;gap:12px;padding:12px 0;border-bottom:1px solid var(--line)}
+.sp:last-child{border-bottom:0}
+/* Einraeum-Liste: Checkliste, wo die eben bestaetigten Filme hinkommen */
+.einraeum-liste{border:1px solid var(--amber);border-radius:12px;padding:10px 12px;margin:0 0 12px;background:rgba(233,161,59,.06)}
+.einraeum-liste .el-kopf{font-weight:700;color:var(--amber);font-size:13px;letter-spacing:.02em;text-transform:uppercase;margin-bottom:6px}
+.el-item{padding:8px 0;border-bottom:1px solid var(--line)}
+.el-item:last-child{border-bottom:0}
+.el-item .el-titel{font-weight:600}
+.el-item .el-ort{font-family:'JetBrains Mono',monospace;color:var(--amber);font-size:14px;margin-top:2px}
+.el-item .el-neben{font-size:12px;opacity:.75;margin-top:2px}
+.el-item .el-luecke{font-size:12px;color:var(--ok);margin-top:3px}
+/* Regal scannen */
+/* Einstellungen */
+#einstellungen .es-gruppe{margin:0 0 16px;padding-bottom:14px;border-bottom:1px solid var(--line)}
+#einstellungen .es-gruppe:last-of-type{border-bottom:0}
+#einstellungen .es-gruppe h3{font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:var(--amber);margin:0 0 8px}
+#einstellungen label{display:block;font-size:12px;color:var(--faint);margin-bottom:10px}
+#einstellungen input[type=text],#einstellungen input[type=password],#einstellungen select,#einstellungen textarea{
+  display:block;width:100%;margin-top:4px;padding:10px;border-radius:9px;border:1px solid var(--line);
+  background:var(--ink-2);color:var(--paper);font-size:14px;font-family:inherit}
+#einstellungen textarea{resize:vertical;min-height:52px}
+#einstellungen .es-check{display:flex;align-items:center;gap:8px;font-size:14px;color:var(--paper)}
+#einstellungen .es-check input{width:auto;margin:0}
+.rs-form{display:flex;gap:10px;margin:0 0 10px}
+.rs-form label{flex:1;font-size:11px;letter-spacing:.06em;text-transform:uppercase;color:var(--faint);display:flex;flex-direction:column;gap:4px}
+.rs-form select,.rs-form input{padding:10px;border-radius:9px;border:1px solid var(--line);background:var(--ink-2);color:var(--paper);font-size:15px}
+.rs-btn{width:100%;padding:14px;border-radius:12px;border:1px solid var(--uhd);background:rgba(90,169,255,.14);color:var(--uhd);font-weight:700;font-size:15px}
+.rs-btn:disabled{opacity:.5}
+.rs-status{font-size:13px;color:var(--faint);margin-top:8px;min-height:18px}
+.rs-zeile{display:flex;gap:10px;align-items:baseline;padding:7px 0;border-bottom:1px solid var(--line)}
+.rs-zeile:last-child{border-bottom:0}
+.rs-fach{font-family:'JetBrains Mono',monospace;color:var(--faint);font-size:12px;width:28px;flex:none}
+.rs-ist{flex:1}
+.rs-ist .roh{opacity:.7;font-size:12px}
+.rs-ok{color:var(--ok);font-size:12px}
+.rs-warn{color:var(--amber);font-size:12px}
+.rs-bad{color:var(--alert);font-size:12px}
+.rs-soll{flex:1;color:var(--faint);font-size:13px}
+.rs-kopf{display:flex;gap:10px;font-size:11px;letter-spacing:.06em;text-transform:uppercase;color:var(--faint);padding:6px 0;border-bottom:1px solid var(--line)}
+.rs-block{margin-top:12px;padding-top:6px;border-top:1px solid var(--line)}
+.rs-block:first-child{border-top:0}
+.rs-block-kopf{font-weight:700;color:var(--uhd);font-size:13px;letter-spacing:.02em}
+.rs-block-kopf .rs-lauf{color:var(--amber);font-weight:400;font-size:12px;margin-left:6px}
+/* Einordnung fest in der Erfassungs-Zeile */
+.reihe.eingeordnet{border-left:2px solid var(--amber);padding-left:8px}
+.einord-ort{font-family:'JetBrains Mono',monospace;color:var(--amber);font-size:14px;margin-top:2px;display:block}
+.einord-neben{font-size:12px;opacity:.75;margin-top:2px;display:block}
+.einord-luecke{font-size:12px;color:var(--ok);margin-top:2px;display:block}
+.sp .bild{position:relative;flex:0 0 96px}
+.sp .bild img{width:96px;height:132px;object-fit:cover;border-radius:9px;
+  background:#1A1A1A;cursor:zoom-in;display:block}
+.sp .bild .zweit{position:absolute;right:-5px;bottom:-5px;width:40px;height:54px;
+  border:2px solid var(--ink);border-radius:6px}
+.sp .rechts{flex:1;min-width:0}
+.sp h4{margin:0 0 2px;font-size:15px;line-height:1.3}
+.sp .meta{font-size:12px;color:var(--dim);margin-bottom:2px}
+.sp .inhalt{font-size:11px;color:var(--faint);margin-bottom:8px;
+  display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.jf-zahlen{display:flex;gap:8px;margin-bottom:12px;flex-wrap:wrap}
+.jf-zahlen div{flex:1;min-width:88px;border:1px solid var(--line);border-radius:10px;
+  padding:9px 11px}
+.jf-zahlen b{display:block;font-size:20px;font-variant-numeric:tabular-nums}
+.jf-zahlen span{font-size:10px;color:var(--faint);letter-spacing:.05em;text-transform:uppercase}
+.jf-liste{display:grid;grid-template-columns:repeat(auto-fill,minmax(92px,1fr));gap:9px;
+  max-height:340px;overflow-y:auto;padding-right:4px}
+.jf-liste .kachel .kt{font-size:10px}
+.jf-tabs{display:flex;gap:6px;margin-bottom:10px}
+.jf-tabs button{padding:6px 10px;border-radius:7px;border:1px solid var(--line);
+  background:transparent;color:var(--dim);font-size:12px;cursor:pointer}
+.jf-tabs button.an{background:rgba(224,160,60,.16);border-color:var(--amber);color:var(--amber)}
+/* Cover-Wand */
+.wandkopf{display:flex;gap:8px;align-items:center;margin:2px 0 12px}
+.wandkopf select{background:#121216;border:1px solid var(--line);border-radius:8px;
+  padding:7px 9px;color:var(--paper);font-size:12px}
+.wandkopf .n{margin-left:auto;font-size:12px;color:var(--faint)}
+.wand{display:grid;grid-template-columns:repeat(auto-fill,minmax(104px,1fr));gap:10px}
+.kachel{cursor:pointer;position:relative}
+.kachel img,.kachel .kein{width:100%;aspect-ratio:2/3;object-fit:cover;border-radius:9px;
+  background:#17171C;display:flex;align-items:center;justify-content:center;
+  color:var(--faint);font-size:24px;font-family:'Instrument Serif',serif}
+.kachel:active{transform:scale(.97)}
+.kachel .kt{font-size:11px;line-height:1.3;margin-top:5px;color:var(--dim);
+  display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.kachel .fahne{position:absolute;top:6px;left:6px;font-size:9px;font-weight:700;
+  padding:2px 5px;border-radius:4px;background:rgba(0,0,0,.7);color:#fff;letter-spacing:.04em}
+.kachel .fahne.uhd{background:rgba(224,160,60,.92);color:#150C02}
+.kachel.offen img{opacity:.5}
+
+/* Detailblatt */
+.blatt{position:fixed;inset:0;z-index:130;background:var(--ink);display:none;
+  flex-direction:column}
+.blatt.on{display:flex}
+.blatt-kopf{flex:none;display:flex;align-items:center;gap:12px;padding:14px 16px;
+  border-bottom:1px solid var(--line);background:#0B0B0F}
+.blatt-kopf button{background:none;border:1px solid var(--line);color:var(--paper);
+  border-radius:8px;padding:7px 12px;font-size:13px;cursor:pointer}
+.blatt-kopf span{font-size:14px;color:var(--dim);overflow:hidden;text-overflow:ellipsis;
+  white-space:nowrap}
+.blatt-inhalt{flex:1;overflow-y:auto;padding:16px;padding-bottom:40px}
+/* Detailkarte nach dem Entwurf vom 11.08.: zwei Spalten, Chips mit
+   Herkunftsfarbe, Tonspur-Vergleich, Disc-Gitter, "Steht in". */
+.bl-karte{display:flex;gap:0;border:1px solid var(--line);border-radius:14px;
+  overflow:hidden;margin-bottom:20px;background:var(--ink-2)}
+.bl-links{flex:0 0 210px;padding:18px;border-right:1px solid var(--line)}
+.bl-links img,.bl-links .kein{width:100%;aspect-ratio:2/3;object-fit:cover;border-radius:10px;
+  background:#17171D;display:block;cursor:zoom-in;
+  box-shadow:0 18px 40px -18px rgba(0,0,0,.9)}
+.bl-fuss{margin-top:12px;font-family:'JetBrains Mono',monospace;font-size:10px;
+  line-height:1.9;color:var(--faint)}
+.bl-fuss b{color:var(--dim);font-weight:500}
+.bl-rechts{flex:1;min-width:0;padding:20px 22px}
+.bl-rechts h2{font-family:'Instrument Serif',serif;font-size:34px;font-weight:400;
+  line-height:1.05;margin:0 0 6px;letter-spacing:-.01em}
+.bl-unter{font-size:13px;color:var(--dim);margin-bottom:14px}
+.chips{display:flex;flex-wrap:wrap;gap:7px;margin-bottom:16px}
+.chip{font-family:'JetBrains Mono',monospace;font-size:10px;letter-spacing:.06em;
+  text-transform:uppercase;padding:5px 10px;border-radius:999px;border:1px solid}
+.chip.tmdb{color:var(--uhd);border-color:rgba(90,169,255,.45);background:rgba(90,169,255,.08)}
+.chip.cover{color:var(--amber);border-color:rgba(233,161,59,.45);background:rgba(233,161,59,.08)}
+.chip.neutral{color:var(--dim);border-color:var(--line)}
+/* Tonspur-Panel */
+.bl-panel{border:1px solid var(--line);border-radius:12px;margin-bottom:16px;overflow:hidden}
+.pk{display:flex;justify-content:space-between;align-items:center;gap:10px;
+  padding:11px 14px;border-bottom:1px solid var(--line);background:rgba(255,255,255,.02);
+  font-family:'JetBrains Mono',monospace;font-size:10px;letter-spacing:.08em;
+  text-transform:uppercase;color:var(--faint)}
+.qz{border:1px solid rgba(233,161,59,.4);color:var(--amber);border-radius:5px;padding:3px 7px}
+.tz{display:flex;align-items:center;gap:14px;padding:11px 14px;border-bottom:1px solid var(--line)}
+.tz:last-child{border-bottom:0}
+.tl{flex:0 0 76px;font-family:'JetBrains Mono',monospace;font-size:11px;color:var(--dim)}
+.tm{flex:1;min-width:0}
+.tn{font-size:13px;margin-bottom:6px}
+.tnotiz{color:var(--faint);font-size:12px}
+.tbar{height:3px;border-radius:2px;background:rgba(255,255,255,.07);overflow:hidden}
+.tbar i{display:block;height:100%;border-radius:2px}
+.tr{flex:0 0 auto;font-family:'JetBrains Mono',monospace;font-size:10px;color:var(--dim)}
+.strittig{display:flex;gap:10px;padding:12px 14px;background:rgba(224,96,60,.07);
+  border-top:1px solid rgba(224,96,60,.25);font-size:12.5px;line-height:1.6;color:var(--dim)}
+.strittig .punkt{flex:0 0 7px;height:7px;border-radius:50%;background:var(--alert);margin-top:6px}
+.strittig b{color:var(--paper)}
+/* Disc-Gitter */
+.bl-gitter{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));
+  border:1px solid var(--line);border-radius:12px;overflow:hidden;margin-bottom:16px}
+.bl-gitter>div{padding:12px 14px;border-right:1px solid var(--line)}
+.bl-gitter>div:last-child{border-right:0}
+.gk{display:block;font-family:'JetBrains Mono',monospace;font-size:9px;letter-spacing:.09em;
+  text-transform:uppercase;color:var(--faint);margin-bottom:5px}
+.bl-gitter b{display:block;font-size:15px;font-weight:500}
+.gu{display:block;font-size:11px;color:var(--faint);margin-top:3px}
+/* Steht in */
+.steht{position:relative;border:1px solid rgba(233,161,59,.35);border-left:3px solid var(--amber);
+  border-radius:12px;padding:14px 16px;margin-bottom:16px;
+  background:linear-gradient(90deg,rgba(233,161,59,.09),transparent 60%)}
+.steht.offen{border-color:var(--line);border-left-color:var(--faint);background:none}
+.sl{font-family:'JetBrains Mono',monospace;font-size:9px;letter-spacing:.1em;
+  text-transform:uppercase;color:var(--faint)}
+.so{font-family:'Instrument Serif',serif;font-size:24px;line-height:1.15;margin:3px 0 4px}
+.so em{color:var(--amber);font-style:italic}
+.sn{font-size:12px;color:var(--dim)}
+.sz{position:absolute;top:14px;right:16px;text-align:right;
+  font-family:'JetBrains Mono',monospace;font-size:17px;color:var(--amber)}
+.sz span{display:block;font-size:9px;color:var(--faint);letter-spacing:.06em}
+.bl-knoepfe{display:flex;align-items:center;gap:9px;flex-wrap:wrap}
+.bl-knoepfe button{background:transparent;border:1px solid var(--line);color:var(--paper);
+  border-radius:9px;padding:10px 15px;font-size:13px;cursor:pointer}
+.bl-knoepfe button:first-child{background:var(--paper);color:var(--ink);border-color:var(--paper);
+  font-weight:600}
+.bl-knoepfe .ean{margin-left:auto;font-family:'JetBrains Mono',monospace;font-size:10px;
+  color:var(--faint)}
+.legende-farben{display:flex;flex-wrap:wrap;gap:16px;padding-top:14px;margin-top:6px;
+  border-top:1px solid var(--line);font-family:'JetBrains Mono',monospace;font-size:9.5px;
+  letter-spacing:.05em;text-transform:uppercase;color:var(--faint)}
+.legende-farben i{display:inline-block;width:7px;height:7px;border-radius:50%;margin-right:6px}
+.p-cover{background:var(--amber)} .p-tmdb{background:var(--uhd)}
+.p-rip{background:var(--ok)} .p-strittig{background:var(--alert)}
+@media (max-width:620px){
+  .bl-karte{flex-direction:column}
+  .bl-links{flex:none;border-right:0;border-bottom:1px solid var(--line);
+    display:flex;gap:14px;align-items:flex-start}
+  .bl-links img,.bl-links .kein{width:110px}
+  .bl-fuss{margin-top:0}
+  .bl-rechts{padding:16px}
+  .bl-rechts h2{font-size:27px}
+  .sz{position:static;text-align:left;margin-top:8px}
+}
+.bl-oben{display:flex;gap:16px;margin-bottom:16px}
+.bl-oben img{width:132px;aspect-ratio:2/3;object-fit:cover;border-radius:11px;background:#17171C}
+.bl-oben h2{margin:0 0 4px;font-size:22px;line-height:1.2}
+.bl-meta{font-size:13px;color:var(--dim);margin-bottom:8px}
+.bl-text{font-size:14px;line-height:1.6;color:var(--dim);margin:0 0 16px}
+.bl-abschnitt{margin-bottom:18px}
+/* Box-Detailseite: eine Karte je enthaltenem Film */
+.box-film{display:flex;gap:14px;padding:14px 0;border-bottom:1px solid var(--line)}
+.box-film:last-child{border-bottom:0}
+.box-film>img,.box-film>.kein{width:92px;flex:none;aspect-ratio:2/3;object-fit:cover;border-radius:8px;background:var(--ink-3)}
+.bf-info{flex:1;min-width:0}
+.bf-info h3{margin:0 0 2px;font-family:'Instrument Serif',serif;font-size:20px;font-weight:400;text-transform:none;letter-spacing:0;color:var(--paper)}
+.bf-info h3 span{color:var(--faint);font-size:15px}
+.bf-meta{font-size:13px;color:var(--faint);margin-bottom:6px}
+.bf-knoepfe{display:flex;gap:8px;flex-wrap:wrap;margin-top:6px}
+.bf-knoepfe button{padding:9px 14px;border-radius:10px;border:1px solid var(--line);background:var(--ink-2);color:var(--paper);font-size:13px;font-weight:600}
+.bf-knoepfe button.haupt{background:var(--amber);color:#150C02;border-color:var(--amber)}
+.bl-abschnitt h3{font-size:11px;letter-spacing:.1em;text-transform:uppercase;
+  color:var(--faint);margin:0 0 8px;font-family:'JetBrains Mono',monospace}
+.bl-h{border:1px solid var(--line);border-radius:11px;padding:11px 13px;margin-bottom:8px}
+.bl-h .z1{display:flex;justify-content:space-between;gap:10px;align-items:baseline}
+.bl-h b{font-size:14px} .bl-h .ort{font-size:12px;color:var(--amber);text-align:right}
+.bl-h .z2{font-size:12px;color:var(--faint);margin-top:4px}
+.bl-reihe{display:flex;gap:8px;overflow-x:auto;padding-bottom:4px}
+.bl-reihe .rt{flex:0 0 74px}
+.bl-reihe .rt img,.bl-reihe .rt .kein{width:74px;aspect-ratio:2/3;object-fit:cover;
+  border-radius:7px;background:#17171C;display:block}
+.bl-reihe .rt.fehlt img,.bl-reihe .rt.fehlt .kein{opacity:.28}
+.bl-reihe .rt.klickbar{cursor:pointer}
+.bl-reihe .rt.klickbar:hover img{outline:2px solid var(--amber);outline-offset:1px}
+.bl-reihe .rt div{font-size:10px;color:var(--faint);margin-top:4px;line-height:1.25}
+.wneu{display:flex;flex-direction:column;gap:8px}
+.wneu input{background:#121216;border:1px solid var(--line);border-radius:9px;
+  padding:11px 12px;color:var(--paper);font-size:14px;width:100%}
+.wzeile{display:flex;gap:8px}
+.wzeile #wTitel{flex:2} .wzeile #wZiel{flex:1;min-width:90px}
+.whaupt,.wzeile button,.wneben{background:var(--amber);color:#150C02;border:0;
+  border-radius:9px;padding:12px 16px;font-size:14px;font-weight:700;cursor:pointer}
+.wneben{background:transparent;color:var(--dim);border:1px solid var(--line);
+  font-weight:500;width:100%;margin-top:10px}
+.lkopf{display:flex;gap:8px;align-items:center;margin-bottom:8px;flex-wrap:wrap}
+.lkopf select{flex:1;min-width:180px;background:#121216;border:1px solid var(--line);
+  border-radius:8px;padding:8px 10px;color:var(--paper);font-size:12px}
+.lkopf button{background:var(--amber);color:#150C02;border:0;border-radius:8px;
+  padding:9px 14px;font-size:13px;font-weight:700;cursor:pointer}
+.lkopf button:disabled{opacity:.5}
+.regeln{display:grid;gap:8px;margin:12px 0}
+.regel{border:1px solid var(--line);border-radius:11px;padding:11px 13px;cursor:pointer;
+  transition:border-color .12s,background .12s}
+.regel:active{transform:scale(.995)}
+.regel.an{border-color:rgba(233,161,59,.5);background:rgba(233,161,59,.07)}
+.rk{display:flex;align-items:center;justify-content:space-between;gap:10px;font-size:14px}
+.rk i{flex:0 0 34px;height:19px;border-radius:999px;background:var(--line);position:relative;
+  transition:background .12s}
+.rk i::after{content:'';position:absolute;top:2px;left:2px;width:15px;height:15px;
+  border-radius:50%;background:var(--faint);transition:transform .12s,background .12s}
+.regel.an .rk i{background:rgba(233,161,59,.35)}
+.regel.an .rk i::after{transform:translateX(15px);background:var(--amber)}
+.rt{font-size:12px;color:var(--faint);line-height:1.55;margin-top:5px;padding-right:44px}
+.akt{display:flex;gap:11px;padding:11px 0;border-bottom:1px solid var(--line)}
+.akt:last-of-type{border-bottom:0}
+.akt .marke2{flex:0 0 auto;align-self:flex-start;font-family:'JetBrains Mono',monospace;
+  font-size:10px;padding:4px 8px;border-radius:6px;background:rgba(233,161,59,.16);
+  color:var(--amber);white-space:nowrap}
+.akt .marke2 .frist{display:block;margin-top:3px;font-size:9px;color:var(--faint);
+  letter-spacing:0;text-align:center}
+.akt .txt2{flex:1;min-width:0}
+.akt h5{margin:0 0 3px;font-size:13.5px;font-weight:500;line-height:1.4}
+.akt .q{font-size:11px;color:var(--faint)}
+.akt .vorschlag{margin-top:7px;border:1px solid rgba(111,185,143,.3);
+  background:rgba(111,185,143,.1);border-radius:9px;padding:8px 10px;
+  font-size:12.5px;line-height:1.55}
+.akt .vorschlag b{color:var(--paper)}
+.wgruppe{font-family:'JetBrains Mono',monospace;font-size:9.5px;letter-spacing:.1em;
+  text-transform:uppercase;color:var(--faint);margin:16px 0 8px}
+.wgruppe:first-child{margin-top:4px}
+.hastdu{border:1px solid rgba(233,161,59,.35);border-radius:9px;padding:9px 11px;
+  margin:8px 0;font-size:12.5px;line-height:1.55;
+  background:linear-gradient(90deg,rgba(233,161,59,.10),transparent 70%)}
+.hastdu .klein{display:block;margin-top:3px}
+.wpreis{font-size:21px;font-weight:700;font-variant-numeric:tabular-nums;margin-top:8px;
+  display:flex;align-items:baseline;gap:9px;flex-wrap:wrap}
+.wpreis.gut{color:var(--ok)}
+.wpreis .klein{font-weight:400;font-size:11px}
+.wmedien{display:flex;flex-direction:column;gap:5px;margin-top:8px}
+.mp{display:flex;align-items:baseline;gap:8px;font-variant-numeric:tabular-nums}
+.mp a{display:flex;align-items:baseline;gap:8px;text-decoration:none;color:inherit}
+.mlabel{font-size:11px;font-weight:600;letter-spacing:.02em;color:var(--faint);min-width:58px}
+.mpreis{font-size:18px;font-weight:700}
+.mp.gut .mpreis{color:var(--ok)}
+.mp .klein{font-size:11px;font-weight:400;color:var(--faint)}
+.mp.leer .mpreis{color:var(--faint);font-weight:400}
+.mtag{font-size:10px;font-weight:600;padding:1px 6px;border-radius:6px;margin-left:2px;letter-spacing:.02em}
+.mtag.kauf{background:rgba(111,185,143,.16);color:var(--ok)}
+.mtag.warte{background:rgba(233,161,59,.14);color:#e9a13b}
+.mp.kauf .mpreis{color:var(--ok)}
+.wbalken{display:flex;align-items:flex-end;gap:3px;height:26px;margin:8px 0 6px}
+.wbalken i{flex:1;max-width:16px;border-radius:2px;min-height:4px}
+.wrat{font-size:12.5px;line-height:1.55;border-radius:9px;padding:9px 11px;margin-top:2px}
+.wrat.kauf{background:rgba(111,185,143,.12);border:1px solid rgba(111,185,143,.3);color:var(--dim)}
+.wrat.warte{background:rgba(233,161,59,.08);border:1px solid rgba(233,161,59,.22);color:var(--dim)}
+.wrat.neutral{background:rgba(255,255,255,.03);border:1px solid var(--line);color:var(--faint)}
+.wrat b{color:var(--paper)}
+.wk{display:flex;gap:12px;padding:12px 0;border-bottom:1px solid var(--line)}
+.wk:last-of-type{border-bottom:0}
+.wk .cov{flex:0 0 74px;height:110px;border-radius:8px;object-fit:cover;background:#1A1A1A}
+.wk .txt{flex:1;min-width:0}
+.wk h4{margin:0 0 3px;font-size:15px}
+.wk .preis{font-size:19px;font-weight:700;font-variant-numeric:tabular-nums}
+.wk .rat{font-size:11px;padding:2px 7px;border-radius:5px;display:inline-block;margin-top:4px}
+.wk .rat.kauf{background:rgba(90,200,120,.18);color:var(--ok)}
+.wk .rat.warte{background:rgba(255,255,255,.06);color:var(--dim)}
+.wk .klein{font-size:11px;color:var(--faint);margin-top:3px}
+.wk .weg{background:none;border:0;color:var(--faint);font-size:18px;cursor:pointer;padding:0 4px}
+.med{display:flex;gap:5px;margin-bottom:6px}
+.med button{padding:5px 12px;border-radius:7px;border:1px solid var(--line);
+  background:transparent;color:var(--dim);font-size:11px;font-weight:600;
+  letter-spacing:.04em;cursor:pointer}
+.med button.an{background:rgba(224,160,60,.16);border-color:var(--amber);color:var(--amber)}
+.vpk{display:flex;flex-wrap:wrap;gap:5px}
+.vpk button{padding:7px 10px;border-radius:8px;border:1px solid var(--line);
+  background:var(--ink-2);color:var(--paper);font-size:12px;cursor:pointer}
+.vpk button:active{transform:scale(.96)}
+.vpk button.box{border-color:rgba(224,160,60,.5);color:var(--amber)}
+.vpk button.falsch{margin-left:auto;border-color:rgba(224,96,60,.4);color:var(--alert)}
+.sp.weg{opacity:.35;pointer-events:none}
+.sp .erledigt{font-size:12px;color:var(--ok)}
+.treffer.unbestaetigt{border-left:2px solid var(--amber)}
+.treffer.unbestaetigt .poster{opacity:.65}
+.marke{font-size:10px;font-weight:600;letter-spacing:.04em;text-transform:uppercase;
+  background:var(--amber);color:#150C02;border-radius:5px;padding:2px 6px;
+  vertical-align:middle;margin-left:6px}
+.diag{font-family:'JetBrains Mono',monospace;font-size:9px;color:var(--faint);letter-spacing:.05em;margin-top:6px}
+
+.karte{background:var(--ink-2);border:1px solid var(--line);border-radius:14px;padding:13px;margin-top:12px}
+.karte h2{font-size:10px;font-family:'JetBrains Mono',monospace;letter-spacing:.14em;
+  text-transform:uppercase;color:var(--faint);margin-bottom:10px}
+.reihe{display:flex;gap:10px;align-items:center;background:var(--ink-3);border:1px solid var(--line);
+  border-radius:11px;padding:8px 10px;margin-bottom:7px}
+.reihe img{width:32px;height:44px;object-fit:cover;border-radius:5px;flex:none;background:#22222C}
+.reihe .t{flex:1;min-width:0;display:block}
+.reihe .t b{display:block;font-size:13px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.reihe .t span{display:block;font-size:10px;color:var(--faint);margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pill{font-family:'JetBrains Mono',monospace;font-size:8.5px;letter-spacing:.08em;text-transform:uppercase;
+  padding:4px 7px;border-radius:5px;border:1px solid var(--line);color:var(--faint);flex:none}
+.pill.ok{color:var(--ok);border-color:rgba(111,185,143,.35);background:rgba(111,185,143,.09)}
+.pill.wait{color:var(--uhd);border-color:rgba(90,169,255,.35);background:rgba(90,169,255,.09)}
+.pill.bad{color:var(--alert);border-color:rgba(224,96,60,.35);background:rgba(224,96,60,.09)}
+.leer{color:var(--faint);font-size:12px;text-align:center;padding:14px 0}
+a.cert{display:inline-block;margin-top:10px;color:var(--amber);font-size:13px;font-weight:600;text-decoration:none;
+  border:1px solid rgba(233,161,59,.45);padding:10px 14px;border-radius:10px;background:rgba(233,161,59,.08)}
+input[type=file]{display:none}
+.toast{position:fixed;left:16px;right:16px;bottom:calc(76px + env(safe-area-inset-bottom));
+  background:#1D1D24;border:1px solid var(--line);border-radius:12px;padding:12px 14px;font-size:13px;
+  opacity:0;transform:translateY(14px);transition:.25s;pointer-events:none;z-index:50}
+.toast.on{opacity:1;transform:none}
+
+/* ---------------- Tabs ---------------- */
+.tabs{flex:none;display:flex;border-top:1px solid var(--line);background:#0B0B0F;
+  padding:8px 6px calc(10px + env(safe-area-inset-bottom))}
+.tab{flex:1;text-align:center;font-family:'JetBrains Mono',monospace;font-size:9px;
+  letter-spacing:.08em;color:var(--faint);text-transform:uppercase;padding:4px 0;background:none;border:none}
+.tab .ic{display:block;font-size:16px;margin-bottom:3px}
+.tab.on{color:var(--amber)}
+.seite{display:none} .seite.on{display:block}
+
+/* ---------------- Suche ---------------- */
+.suchfeld{position:relative;margin-bottom:12px}
+.suchfeld input{width:100%;padding:14px 14px 14px 40px;border-radius:13px;background:var(--ink-2);
+  border:1px solid var(--line);color:var(--paper);font-family:'Archivo',sans-serif;font-size:15px}
+.suchfeld input::placeholder{color:var(--faint)}
+.suchfeld .lupe{position:absolute;left:14px;top:50%;transform:translateY(-50%);color:var(--faint);font-size:15px}
+.suchfeld .n{position:absolute;right:13px;top:50%;transform:translateY(-50%);
+  font-family:'JetBrains Mono',monospace;font-size:10px;color:var(--faint)}
+
+.genres{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:12px}
+.genrepill{font-size:11px;padding:6px 10px;border-radius:999px;border:1px solid var(--line);
+  color:var(--dim);background:var(--ink-2)}
+.genrepill b{color:var(--faint);font-weight:500;font-family:'JetBrains Mono',monospace;font-size:9.5px}
+
+.treffer{display:flex;gap:12px;background:var(--ink-2);border:1px solid var(--line);
+  border-radius:14px;padding:11px;margin-bottom:10px}
+.poster{width:74px;height:111px;flex:none;border-radius:8px;overflow:hidden;background:#1B1B24;
+  display:flex;align-items:center;justify-content:center}
+.poster img{width:100%;height:100%;object-fit:cover;display:block}
+.poster .kein{font-family:'Instrument Serif',serif;font-size:34px;color:#3A3A46}
+.treffer .inhalt{min-width:0;flex:1}
+.treffer h3{font-family:'Instrument Serif',serif;font-size:21px;font-weight:400;line-height:1.1}
+.unter{font-size:11.5px;color:var(--dim);margin-top:4px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.unter.klein{font-size:10.5px;color:var(--faint)}
+.ort{display:flex;gap:9px;align-items:center;margin:9px 0 6px;padding:8px 10px;border-radius:10px;
+  background:rgba(233,161,59,.09);border:1px solid rgba(233,161,59,.28)}
+.ort .zonecode{font-family:'JetBrains Mono',monospace;font-size:11px;font-weight:700;color:var(--amber);flex:none}
+.ort b{display:block;font-size:12.5px;color:#F0CB93;font-weight:600}
+.ort span{display:block;font-size:10.5px;color:var(--dim);margin-top:3px;line-height:1.4}
+.ort span b{display:inline;font-size:10.5px;color:#E6C79A;font-weight:600}
+.ton{font-family:'JetBrains Mono',monospace;font-size:10px;color:var(--dim);margin-top:6px}
+.ton.strittig{color:#F0A896}
+.ton .warnung{display:block;font-size:9.5px;color:var(--alert);margin-top:2px;letter-spacing:.03em}
+
+.zone{margin-bottom:10px}
+.zone .kopf{font-size:12.5px;color:var(--paper)}
+.zone .kopf b{font-family:'JetBrains Mono',monospace;color:var(--amber);margin-right:6px}
+.zone .kopf span{float:right;color:var(--faint);font-size:11px}
+.balken{height:5px;border-radius:3px;background:#22222C;overflow:hidden;margin:6px 0 4px}
+.balken i{display:block;height:100%;background:var(--ok)}
+.balken i.eng{background:var(--alert)}
+.zone .fuss{font-size:10.5px;color:var(--faint)}
+.zone .fuss b.warn{color:var(--alert)}
+.gesamt{font-family:'Instrument Serif',serif;font-size:30px}
+
+/* ---- Erfassen: ein Bildschirm, kein Scrollen (iPhone 16 Pro: 393x852) ---- */
+body.erfassen header{display:none}
+body.erfassen main{overflow:hidden;padding:0}
+:root{
+ --nacht:#0B0B0E;--flaeche:#121218;--erhoeht:#1A1A21;--rlinie:rgba(255,255,255,.07);
+ --rtext:#EDEEF2;--ruhig:#9AA0AC;--leise:#6E7480;--rgaus:#4E545F;
+ --silber:#C9CDD6;--ramber:#F5A524;--rmono:'JetBrains Mono',monospace;
+ --rsans:'Instrument Sans',system-ui,sans-serif;--rarch:'Archivo',system-ui,sans-serif;
+}
+#seiteHome{height:100%;overflow:auto;background:var(--nacht)}
+#seiteHome.on{display:block}
+.rg-wrap{max-width:1500px;margin:0 auto;padding:16px 18px 110px}
+.rg-head{display:flex;align-items:baseline;justify-content:space-between;margin-bottom:12px}
+.rg-title{font-family:var(--rarch);font-weight:800;font-size:26px;letter-spacing:-.02em;color:var(--rtext);margin:0}
+.rg-head .rg-count{margin-left:auto;margin-right:12px}
+.rg-edit{font-family:var(--rmono);font-size:11px;letter-spacing:.06em;text-transform:uppercase;padding:7px 12px;border-radius:8px;border:1px solid var(--rlinie);background:transparent;color:var(--leise);cursor:pointer}
+.rg-edit.an{background:var(--ramber);border-color:var(--ramber);color:#150C02;font-weight:700}
+.rg-undo{display:none;color:var(--uhd);border-color:rgba(90,169,255,.4)}
+body.rg-edit .rg-undo,body.rg-move .rg-undo{display:inline-block}
+.rg-undo:disabled{opacity:.4}
+body.rg-edit .rg-fach{cursor:cell;outline:1px dashed transparent}
+body.rg-edit .rg-fach:hover{outline-color:rgba(245,165,36,.6)}
+body.rg-edit .rg-fach.frei{border-style:dashed;opacity:.9}
+.rg-fach.unsicher .streifen,.rg-fach.unsicher .cov{outline:2px solid var(--ramber)}
+.rg-fach.unsicher .tit{color:var(--ramber)}
+/* Verschiebe-Modus */
+body.rg-move .rg-fach{touch-action:none;cursor:grab;user-select:none;-webkit-user-select:none}
+body.rg-move .rg-fach:active{cursor:grabbing}
+.rg-fach.rg-picked{outline:2px solid var(--ramber);outline-offset:-2px;background:rgba(245,165,36,.12)}
+.rg-fach.rg-picked .nr{color:var(--ramber);font-weight:700}
+.rg-fach.rg-drop{outline:2px dashed var(--ramber);outline-offset:-2px}
+.rg-fach.rg-source{opacity:.35}
+.rg-ghost{position:fixed;z-index:210;pointer-events:none;opacity:.9;border-radius:4px;overflow:hidden;
+ box-shadow:0 10px 30px rgba(0,0,0,.6);border:1px solid var(--ramber);background:var(--ink-2);
+ font-family:var(--rsans);font-size:11px;color:var(--rtext);padding:0;display:flex;align-items:center;gap:6px;
+ height:30px;min-width:120px;max-width:240px}
+.rg-ghost img,.rg-ghost .gcol{width:20px;height:30px;object-fit:cover;flex:none}
+.rg-ghost .gt{padding:0 8px 0 4px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.rg-ghost .gn{position:absolute;top:-8px;right:-8px;background:var(--ramber);color:#150C02;border-radius:50%;
+ width:18px;height:18px;font-size:10px;font-weight:700;display:flex;align-items:center;justify-content:center}
+#slotTreffer{max-height:200px;overflow:auto;margin:6px 0}
+.slot-treffer{display:block;width:100%;text-align:left;padding:10px 12px;border:1px solid var(--line);border-radius:9px;background:var(--ink-2);color:var(--paper);font-size:14px;margin-bottom:6px;cursor:pointer}
+.slot-treffer:hover{border-color:var(--amber)}
+.slot-treffer .klein{color:var(--faint);font-size:12px}
+.rg-count{font-family:var(--rmono);font-size:11px;color:var(--leise)}
+.rg-search{width:100%;height:42px;border-radius:10px;background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.09);
+ color:var(--rtext);font-family:var(--rsans);font-size:14px;padding:0 14px;margin-bottom:18px;outline:none;-webkit-appearance:none}
+.rg-search:focus{border-color:rgba(245,165,36,.45)}
+.rg-search::placeholder{color:var(--leise)}
+.rg-zone{margin-bottom:24px}
+.rg-zone-h{font-family:var(--rarch);font-weight:800;font-size:14px;letter-spacing:-.01em;color:var(--rtext);margin:0 0 9px;display:flex;gap:9px;align-items:baseline}
+.rg-zone-h .std{font-family:var(--rmono);font-size:10px;letter-spacing:.12em;text-transform:uppercase;color:var(--leise)}
+.rg-halters{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:12px}
+.rg-halter{background:var(--flaeche);border:1px solid var(--rlinie);border-radius:9px;padding:9px}
+.rg-halter-h{font-family:var(--rmono);font-size:10px;letter-spacing:.08em;text-transform:uppercase;color:var(--leise);margin:0 2px 7px}
+.rg-fach{display:flex;align-items:center;gap:8px;height:30px;border-radius:3px;background:rgba(255,255,255,.035);
+ border:1px solid rgba(255,255,255,.05);margin-bottom:4px;overflow:hidden;cursor:pointer;transition:background .12s,opacity .12s}
+.rg-fach .streifen{width:4px;align-self:stretch;flex:none;border-radius:3px 0 0 3px}
+.rg-fach .cov{width:20px;align-self:stretch;object-fit:cover;flex:none;border-radius:3px 0 0 3px;background:rgba(255,255,255,.08)}
+.rg-fach.frei .cov{display:none}
+.rg-fach[data-bild]:hover{background:rgba(245,165,36,.10);border-color:rgba(245,165,36,.4)}
+#rgPreview{position:fixed;z-index:200;width:190px;aspect-ratio:2/3;border-radius:11px;overflow:hidden;
+ box-shadow:0 16px 48px rgba(0,0,0,.65);border:1px solid rgba(255,255,255,.16);
+ pointer-events:none;opacity:0;transform:scale(.95);transition:opacity .12s,transform .12s;background:#111}
+#rgPreview.on{opacity:1;transform:scale(1)}
+#rgPreview img{width:100%;height:100%;object-fit:cover;display:block}
+.rg-fach .nr{font-family:var(--rmono);font-size:9px;color:var(--leise);width:15px;text-align:center;flex:none}
+.rg-fach .tit{font-family:var(--rsans);font-weight:500;font-size:11px;color:var(--rtext);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;flex:1}
+.rg-fach .fmt{font-family:var(--rmono);font-size:8.5px;color:var(--silber);flex:none;padding-right:8px}
+.rg-fach .fmt.uhd{color:var(--ramber)}
+.rg-fach:not(.frei):hover{background:rgba(255,255,255,.07)}
+.rg-fach.frei{cursor:default;background:transparent;border-style:dashed;border-color:rgba(255,255,255,.09)}
+.rg-fach.frei .tit{color:var(--rgaus)} .rg-fach.frei .streifen{background:rgba(255,255,255,.07)}
+.rg-fach.treffer{background:rgba(245,165,36,.14);border-color:rgba(245,165,36,.6)}
+.rg-fach.treffer .streifen{background:var(--ramber)} .rg-fach.treffer .nr{color:var(--ramber)}
+.rg-fach.dim{opacity:.25}
+.rg-tuerme{display:grid;grid-template-columns:repeat(auto-fill,minmax(232px,1fr));gap:14px}
+.rg-turm{background:rgba(255,255,255,.02);border:1px solid var(--rlinie);border-radius:11px;padding:10px}
+.rg-turm-h{font-family:var(--rarch);font-weight:800;font-size:13px;color:var(--rtext);margin:0 2px 9px;letter-spacing:-.01em;display:flex;align-items:center;gap:8px}
+.rg-turm-name{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.rg-mini{font-family:var(--rmono);font-size:9px;letter-spacing:.06em;text-transform:uppercase;padding:4px 8px;border-radius:7px;border:1px solid var(--rlinie);background:transparent;color:var(--leise);cursor:pointer;flex:none}
+.rg-mini:hover{border-color:var(--ramber);color:var(--ramber)}
+.rg-mini.rg-weg{color:var(--alert)} .rg-mini.rg-weg:hover{border-color:var(--alert);color:var(--alert)}
+.rg-turm-tools{display:none;gap:5px} body.rg-edit .rg-turm-tools{display:inline-flex;flex-wrap:wrap}
+.rg-turm-tools,.rg-plusturm{display:none}
+body.rg-edit .rg-turm-tools,body.rg-edit .rg-plusturm{display:inline-flex}
+body.rg-edit .rg-turm-name{cursor:text;border-bottom:1px dashed rgba(245,165,36,.5)}
+.rg-plusturm{margin-left:auto}
+.rg-ebene{margin-bottom:10px}.rg-ebene:last-child{margin-bottom:0}
+.rg-ebene-h{font-family:var(--rmono);font-size:9px;letter-spacing:.1em;text-transform:uppercase;color:var(--leise);margin:0 2px 4px}
+#seiteErfassen{height:100%}
+#seiteErfassen.on{display:flex;flex-direction:column}
+#seiteErfassen .cam{flex:1;min-height:0;aspect-ratio:auto;border-radius:0;border:none}
+.oben{position:absolute;top:0;left:0;right:0;display:flex;align-items:flex-start;
+  justify-content:space-between;padding:calc(8px + env(safe-area-inset-top)) 14px 0;z-index:3}
+.unten{position:absolute;left:0;right:0;bottom:0;z-index:3;padding:12px 14px 10px;
+  background:linear-gradient(transparent,rgba(0,0,0,.55) 30%,rgba(0,0,0,.9))}
+.leiste{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:8px}
+.neben{flex:1;max-width:118px;padding:13px 10px;border-radius:12px;border:1px solid rgba(255,255,255,.22);
+  background:rgba(0,0,0,.4);color:var(--paper);font-family:'Archivo',sans-serif;font-size:13px;
+  font-weight:600;backdrop-filter:blur(6px)}
+.neben.haupt{background:var(--amber);color:#150C02;border-color:var(--amber);font-weight:700}
+.neben:disabled{opacity:.4}
+#seiteErfassen .frame{inset:12% 8% 30%}
+#seiteErfassen .hint{margin-top:0;text-align:center;font-size:12px;text-shadow:0 1px 6px #000}
+#seiteErfassen .diag{text-align:center;margin-top:6px}
+#seiteErfassen .strip{justify-content:center;margin:0 0 8px}
+#seiteErfassen .strip img{width:42px;height:56px}
+#seiteErfassen .kein-cam{position:relative;z-index:4;max-width:340px}
+.stand{position:static;text-align:left;flex:1}
+.zaehlblase{position:static}
+
+.modal{position:fixed;inset:0;background:rgba(0,0,0,.82);backdrop-filter:blur(6px);z-index:80;
+  display:none;align-items:flex-end}
+.modal.on{display:flex}
+.modal .box{width:100%;background:var(--ink-2);border-top:1px solid var(--line);
+  border-radius:20px 20px 0 0;padding:20px 16px calc(20px + env(safe-area-inset-bottom))}
+.modal h3{font-family:'Instrument Serif',serif;font-size:22px;font-weight:400}
+.modal p{font-size:12.5px;color:var(--dim);margin-top:6px;line-height:1.5}
+.modal .fotos{display:flex;gap:8px;overflow-x:auto;margin:14px 0}
+.modal .fotos figure{flex:none;width:78px;text-align:center}
+.modal .fotos img{width:78px;height:104px;object-fit:cover;border-radius:8px;border:2px solid var(--line);display:block}
+.modal .fotos figure.erstes img{border-color:var(--faint);opacity:.45}
+.modal .fotos figcaption{font-family:'JetBrains Mono',monospace;font-size:9px;color:var(--faint);margin-top:5px}
+.modal .fotos figure:not(.erstes) img{border-color:rgba(233,161,59,.55)}
+.modal .abbrechen{width:100%;padding:14px;border-radius:12px;border:1px solid var(--line);
+  background:transparent;color:var(--dim);font-family:'Archivo',sans-serif;font-size:14px;font-weight:600}
+
+.warteband{position:absolute;top:calc(38px + env(safe-area-inset-top));left:12px;right:12px;z-index:4;
+  display:none;padding:11px 13px;border-radius:12px;font-size:12.5px;line-height:1.45;
+  background:rgba(224,96,60,.94);color:#1A0803;font-weight:600;box-shadow:0 10px 30px -12px #000}
+.warteband.on{display:block}
+.warteband.ok{background:rgba(111,185,143,.94)}
+.warteband b{display:block;font-size:14px;margin-bottom:2px}
+
+#korrQ{width:100%;padding:13px;border-radius:12px;background:var(--ink-3);border:1px solid var(--line);
+  color:var(--paper);font-family:'Archivo',sans-serif;font-size:15px;margin:12px 0 8px}
+#korrTreffer{max-height:46vh;overflow-y:auto}
+#korrTreffer .tr{display:flex;gap:10px;align-items:center;padding:8px;border-radius:10px;
+  border:1px solid var(--line);margin-bottom:6px;background:var(--ink-3)}
+#korrTreffer .tr img{width:40px;height:60px;object-fit:cover;border-radius:5px;flex:none;background:#22222C}
+#korrTreffer .tr b{display:block;font-size:13.5px}
+#korrTreffer .tr span{display:block;font-size:10.5px;color:var(--faint);margin-top:2px}
+
+.kartenknoepfe{display:flex;gap:6px;margin-top:9px}
+.kartenknoepfe button{flex:1;padding:9px;border-radius:9px;border:1px solid var(--line);
+  background:var(--ink-3);color:var(--dim);font-family:'Archivo',sans-serif;font-size:11.5px;font-weight:600}
+.kartenknoepfe button.blog{border-color:rgba(233,161,59,.4);color:var(--amber);background:rgba(233,161,59,.07)}
+.kartenknoepfe button.blog.an{background:var(--amber);color:#150C02}
+.korrfotos{display:flex;gap:7px;overflow-x:auto;margin-top:12px;min-height:4px}
+.korrfotos a{flex:none;text-align:center;text-decoration:none}
+.korrfotos img{width:92px;height:122px;object-fit:cover;border-radius:8px;border:1px solid var(--line);display:block}
+.korrfotos span{display:block;font-family:'JetBrains Mono',monospace;font-size:8.5px;
+  color:var(--faint);margin-top:4px;letter-spacing:.06em}
+#blogModal label{display:block;font-size:11px;font-family:'JetBrains Mono',monospace;
+  letter-spacing:.09em;text-transform:uppercase;color:var(--faint);margin:14px 0 5px}
+#blogModal textarea{width:100%;padding:11px;border-radius:11px;background:var(--ink-3);
+  border:1px solid var(--line);color:var(--paper);font-family:'Archivo',sans-serif;
+  font-size:14px;resize:vertical}
+#blogText{font-family:'JetBrains Mono',monospace;font-size:11.5px;line-height:1.5}
+#blogModal .hilfe{font-size:11px;color:var(--amber);margin-bottom:6px}
+.blogknoepfe{display:flex;gap:8px;margin-top:14px}
+.blogknoepfe button{flex:1;padding:13px;border-radius:11px;border:1px solid var(--line);
+  background:transparent;color:var(--dim);font-family:'Archivo',sans-serif;font-size:13.5px;font-weight:600}
+.blogknoepfe button.haupt{background:var(--amber);color:#150C02;border-color:var(--amber);font-weight:700}
+.modal .box{max-height:92vh;overflow-y:auto}
+
+a.person{color:var(--dim);text-decoration:none;border-bottom:1px dotted var(--faint)}
+a.person:active{color:var(--amber)}
+.reihenkasten{border:1px solid var(--line);border-radius:11px;padding:10px 11px;margin-bottom:9px;
+  background:var(--ink-3)}
+.reihenkasten .kopf{display:flex;justify-content:space-between;align-items:baseline;
+  gap:10px;margin-bottom:7px}
+.reihenkasten .kopf b{font-size:13px}
+.reihenkasten .kopf span{font-family:'JetBrains Mono',monospace;font-size:9.5px;color:var(--faint);
+  white-space:nowrap}
+.teil{display:flex;gap:8px;align-items:baseline;font-size:12px;padding:3px 0}
+.teil .haken{width:13px;flex:none;font-family:'JetBrains Mono',monospace}
+.teil .t{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.teil .j{font-family:'JetBrains Mono',monospace;font-size:10px;color:var(--faint)}
+.teil.habe .haken{color:var(--ok)} .teil.habe .t{color:var(--dim)}
+.teil.fehlt .haken{color:var(--alert)} .teil.fehlt .t{color:#F0C0AE;font-weight:600}
+.teil.kommt .haken{color:var(--faint)} .teil.kommt .t{color:var(--faint)}
+
+.reihenkasten details{margin-top:6px}
+.reihenkasten summary{font-family:'JetBrains Mono',monospace;font-size:10px;color:var(--alert);
+  letter-spacing:.06em;cursor:pointer;padding:4px 0}
+.reihenkasten details[open] summary{color:var(--faint)}
+
+label.ergaenzen{display:flex;gap:9px;align-items:flex-start;margin-top:12px;padding:10px 12px;
+  border-radius:10px;background:rgba(233,161,59,.07);border:1px solid rgba(233,161,59,.25);
+  font-size:11.5px;line-height:1.45;color:var(--dim)}
+label.ergaenzen b{color:var(--amber)}
+label.ergaenzen input{width:18px;height:18px;flex:none;margin-top:1px;accent-color:var(--amber)}
+
+#huellenart{background:rgba(0,0,0,.55);color:#fff;border:1px solid rgba(255,255,255,.25);
+  border-radius:8px;padding:5px 8px;font-size:12px;-webkit-appearance:none;appearance:none;
+  max-width:46vw;text-overflow:ellipsis}
+#huellenart.an{background:var(--amber);color:#150C02;border-color:var(--amber);font-weight:700}
+.korrmodus{display:flex;gap:6px;margin-top:12px}
+.korrmodus button{flex:1;padding:9px;border-radius:9px;border:1px solid var(--line);
+  background:var(--ink-3);color:var(--faint);font-family:'JetBrains Mono',monospace;
+  font-size:10px;letter-spacing:.08em;text-transform:uppercase}
+.korrmodus button.an{background:var(--amber);color:#150C02;border-color:var(--amber);font-weight:700}
+
+.anzahlfeld{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:10px;
+  font-size:11.5px;color:var(--dim)}
+.anzahlfeld input{width:64px;padding:8px;border-radius:8px;background:var(--ink-3);
+  border:1px solid var(--line);color:var(--paper);font-family:'JetBrains Mono',monospace;font-size:13px}
+
+#korrTreffer .art{font-style:normal;font-family:'JetBrains Mono',monospace;font-size:8.5px;
+  letter-spacing:.09em;text-transform:uppercase;color:var(--uhd);border:1px solid rgba(90,169,255,.4);
+  padding:2px 5px;border-radius:4px;margin-left:6px;vertical-align:middle}
+
+.hinweiszeile{font-size:11px;color:var(--dim);margin-bottom:7px}
+.hinweiszeile.warn{color:var(--alert)}
+.reihe.dub{margin-bottom:5px}
+.reihe.dub .t b{font-family:'JetBrains Mono',monospace;font-size:11px;color:var(--uhd)}
+
+.behalten{width:100%;padding:9px;margin-bottom:8px;border-radius:9px;
+  border:1px solid rgba(111,185,143,.4);background:rgba(111,185,143,.09);
+  color:var(--ok);font-family:'Archivo',sans-serif;font-size:11.5px;font-weight:600}
+
+.kfilter{display:flex;gap:6px;margin-bottom:10px}
+.kfilter button{flex:1;padding:8px;border-radius:9px;border:1px solid var(--line);
+  background:var(--ink-3);color:var(--faint);font-family:'JetBrains Mono',monospace;
+  font-size:9.5px;letter-spacing:.07em;text-transform:uppercase}
+.kfilter button.an{background:var(--amber);color:#150C02;border-color:var(--amber);font-weight:700}
+.kzeile{display:grid;grid-template-columns:34px 1fr 70px 84px 46px;gap:6px;align-items:center;
+  padding:7px 0;border-bottom:1px solid rgba(38,38,46,.7)}
+.kzeile img{width:34px;height:48px;object-fit:cover;border-radius:4px;background:#22222C;cursor:zoom-in}
+.kzeile .kt{min-width:0}
+.kzeile .kt b{display:block;font-size:12.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.kzeile .kt span{display:block;font-size:9.5px;color:var(--faint);margin-top:1px}
+.kzeile select{width:100%;padding:7px 4px;border-radius:8px;background:var(--ink-3);
+  border:1px solid var(--line);color:var(--paper);font-family:'Archivo',sans-serif;font-size:11.5px}
+.kzeile.gespeichert{background:rgba(111,185,143,.08)}
+
+.erklaerung{font-size:12px;color:var(--dim);line-height:1.6}
+.erklaerung b{color:var(--paper);font-weight:600}
+.szeile{display:flex;justify-content:space-between;align-items:center;gap:10px;
+  margin-top:10px;font-size:12.5px;color:var(--dim)}
+.szeile select{flex:none;width:58%;padding:9px;border-radius:9px;background:var(--ink-3);
+  border:1px solid var(--line);color:var(--paper);font-family:'Archivo',sans-serif;font-size:12.5px}
+
+.kkorr{padding:8px 4px;border-radius:8px;border:1px solid rgba(233,161,59,.4);
+  background:rgba(233,161,59,.08);color:var(--amber);font-family:'JetBrains Mono',monospace;
+  font-size:9px;letter-spacing:.04em}
+@media (max-width:400px){
+  .kzeile{grid-template-columns:30px 1fr 64px 76px 42px;gap:5px}
+  .kzeile select{font-size:11px;padding:6px 3px}
+}
+
+/* ---- Bildansicht: eigene Lupe statt neuem Tab ---- */
+.lupe{position:fixed;inset:0;z-index:120;background:#000;display:none;flex-direction:column}
+.lupe.on{display:flex}
+.lupe-kopf{flex:none;display:flex;align-items:center;justify-content:space-between;gap:12px;
+  padding:calc(10px + env(safe-area-inset-top)) 14px 10px;
+  font-family:'JetBrains Mono',monospace;font-size:10px;letter-spacing:.1em;
+  text-transform:uppercase;color:var(--faint)}
+.lupe-kopf button{background:none;border:1px solid var(--line);color:var(--paper);
+  padding:8px 12px;border-radius:9px;font-family:'Archivo',sans-serif;font-size:12px;font-weight:600}
+.lupe-buehne{flex:1;min-height:0;overflow:hidden;position:relative;
+  display:flex;align-items:center;justify-content:center;touch-action:none}
+.lupe-buehne img{max-width:100%;max-height:100%;display:block;
+  transform-origin:center center;will-change:transform;user-select:none;-webkit-user-drag:none}
+.lupe-fuss{flex:none;display:flex;align-items:center;justify-content:center;gap:10px;
+  padding:12px 14px calc(14px + env(safe-area-inset-bottom));
+  background:rgba(0,0,0,.9);border-top:1px solid var(--line)}
+.lupe-fuss button{min-width:52px;padding:11px;border-radius:10px;border:1px solid var(--line);
+  background:var(--ink-2);color:var(--paper);font-size:16px;font-weight:700}
+.lupe-fuss button[data-zoom="0"]{min-width:auto;font-size:12px;font-weight:600;
+  font-family:'Archivo',sans-serif;color:var(--dim)}
+#lupeStufe{font-family:'JetBrains Mono',monospace;font-size:12px;color:var(--dim);min-width:62px;
+  text-align:center}
+.korrfotos a{cursor:zoom-in}
+
+.tabs{padding:8px 2px calc(10px + env(safe-area-inset-bottom))}
+.tab{font-size:8px}
+.tab .ic{font-size:15px}
+.ztab{width:100%;border-collapse:collapse;font-size:12px}
+.ztab td{padding:6px 4px;border-bottom:1px solid rgba(38,38,46,.7)}
+.ztab td.z{font-family:'JetBrains Mono',monospace;color:var(--amber);width:26px}
+.ztab td.n{text-align:right;font-variant-numeric:tabular-nums;color:var(--dim);white-space:nowrap}
+.ztab tr.eng td.n{color:var(--alert);font-weight:600}
+</style>
+</head>
+<body class="erfassen">
+
+<header>
+  <h1>Regalratte</h1>
+  <div class="z" id="zaehler">–</div>
+</header>
+
+<main>
+
+<section class="seite on" id="seiteHome">
+  <div class="rg-wrap">
+    <div class="rg-head"><h1 class="rg-title">Regal</h1>
+      <span class="rg-count" id="rgCount"></span>
+      <button class="rg-edit rg-undo" id="rgUndo" title="Letzte Änderung rückgängig">↶ Rückgängig</button>
+      <button class="rg-edit" id="rgMove">Verschieben</button>
+      <button class="rg-edit" id="rgEdit">Bearbeiten</button></div>
+    <input class="rg-search" id="rgSuche" placeholder="Titel suchen …" autocomplete="off">
+    <div class="rg-body" id="regalHome"></div>
+  </div>
+</section>
+<section class="seite" id="seiteErfassen">
+
+  <div class="cam aus" id="cam">
+    <video id="video" playsinline muted autoplay></video>
+    <div class="frame"><span></span><span></span><span></span><span></span></div>
+
+    <div class="warteband" id="warteband"></div>
+    <div class="oben">
+      <span class="stand" id="stand"></span>
+      <select id="huellenart" title="gilt für alle folgenden Hüllen">
+        <option value="frei">Hülle: automatisch</option>
+        <option value="mediabook">nur Mediabooks</option>
+        <option value="steelbook">nur Steelbooks</option>
+        <option value="digipak">nur Digipaks</option>
+        <option value="box">nur Sammelboxen</option>
+      </select>
+      <span class="zaehlblase" id="blase">0</span>
+    </div>
+
+    <div class="blitz" id="blitz"></div>
+    <div class="kein-cam" id="keinCam" style="display:none"></div>
+
+    <div class="unten">
+      <div class="strip" id="strip"></div>
+      <div class="hint" id="hint">Erste Disc: einfach losknipsen.</div>
+      <div class="leiste">
+        <button id="btnPick" class="neben">Fotos</button>
+        <button class="ausloeser" id="btnKnips"><i></i></button>
+        <button id="btnFertig" class="neben haupt" disabled>Fertig</button>
+      </div>
+      <div class="diag" id="diag"></div>
+    </div>
+  </div>
+
+</section>
+
+<section class="seite" id="seiteSuche">
+  <div class="suchfeld">
+    <span class="lupe">⌕</span>
+    <input id="q" type="search" placeholder="Titel, Regie, Schauspieler, Genre, EAN"
+           autocomplete="off" autocapitalize="off">
+    <span class="n" id="trefferZahl"></span>
+  </div>
+  <div class="genres" id="genres"></div>
+  <div class="wandkopf" id="wandkopf">
+    <select id="wSort">
+      <option value="titel">A–Z</option>
+      <option value="jahr">neueste zuerst</option>
+      <option value="wertung">beste Wertung</option>
+    </select>
+    <select id="wNur">
+      <option value="">alle</option>
+      <option value="uhd">nur UHD</option>
+      <option value="bd">nur Blu-ray</option>
+      <option value="box">nur Boxen</option>
+      <option value="ungeprueft">nur ungeprüfte</option>
+    </select>
+    <span class="n" id="wandZahl"></span>
+  </div>
+  <div id="wand" class="wand"></div>
+  <div id="treffer"></div>
+</section>
+
+<!-- Detailansicht: ein Film, alles was wir wissen -->
+<div class="blatt" id="filmblatt">
+  <div class="blatt-kopf">
+    <button id="blattZu">Zurück</button>
+    <span id="blattTitel"></span>
+  </div>
+  <div class="blatt-inhalt" id="blattInhalt"></div>
+</div>
+
+<section class="seite" id="seiteSortieren">
+  <div class="karte">
+    <h2>Sortieren und ausdrucken</h2>
+    <p class="erklaerung">
+      Sortiert werden <b>Blöcke</b>, nicht einzelne Filme: ein Einzelfilm ist ein
+      Block aus einem Teil, eine Reihe einer aus mehreren. Blöcke stehen
+      <b>alphabetisch</b>, innerhalb einer Reihe immer <b>chronologisch</b>.
+      Geplant wird bis zum letzten Film, auch über die gedruckten Halter hinaus.
+    </p>
+
+    <label class="szeile">Zone
+      <select id="sZone">
+        <option value="W1">W1 · Wohnzimmer (UHD + Reihen)</option>
+        <option value="K1">K1 · Blu-ray Keller</option>
+        <option value="S1">S1 · Steelbooks</option>
+        <option value="M1">M1 · Mediabooks</option>
+        <option value="W2">W2 · Boxen</option>
+        <option value="K2">K2 · Übergröße</option>
+      </select></label>
+
+    <div class="regeln" id="sRegeln">
+      <div class="regel an" data-regel="reihen">
+        <div class="rk"><b>Reihen zusammenhalten</b><i></i></div>
+        <div class="rt">John Wick 1 als Blu-ray, 2–3 als UHD — trotzdem nebeneinander.
+          Blöcke stehen alphabetisch nach Reihenname.</div>
+      </div>
+      <div class="regel" data-regel="franchise">
+        <div class="rk"><b>Franchises zusammenhalten</b><i></i></div>
+        <div class="rt">Marvel als ein Block über alle Reihen hinweg, chronologisch
+          nach Phasen. Ohne diese Regel steht jede Reihe für sich.</div>
+      </div>
+      <div class="regel an" data-regel="blockluft">
+        <div class="rk"><b>Ein Platz Luft nach jeder Reihe</b><i></i></div>
+        <div class="rt">Der nächste Teil kommt bestimmt — dann rückt nur die Reihe,
+          nicht das halbe Regal.</div>
+      </div>
+      <div class="regel" data-regel="luecken">
+        <div class="rk"><b>Fehlende Teile freilassen</b><i></i></div>
+        <div class="rt">Für jeden Teil, den du noch nicht hast, bleibt ein Fach leer.
+          Kostet viel Platz — bei James Bond allein 21 Fächer.</div>
+      </div>
+    </div>
+
+    <label class="szeile">Luft je Halter
+      <select id="sFrei">
+        <option value="0" selected>randvoll — kein Platz frei</option>
+        <option value="1">1 Platz frei</option>
+        <option value="2">2 Plätze frei</option>
+        <option value="3">3 Plätze frei</option>
+      </select></label>
+
+    <div id="sVorschau" class="erklaerung" style="margin-top:12px"></div>
+    <div class="knoepfe" style="margin-top:10px">
+      <button id="sRechnen">Plan berechnen</button>
+      <button id="sUebernehmen">Sortierung übernehmen</button>
+      <button id="sDrucken" class="haupt">Zum Ausdrucken öffnen</button>
+    </div>
+  </div>
+  <div class="karte">
+    <h2>Zonen im Überblick</h2>
+    <div id="sZonen"><div class="leer">wird geladen …</div></div>
+  </div>
+</section>
+
+<section class="seite" id="seiteKontrolle">
+  <div class="karte" id="schnellKarte">
+    <h2>Schnellprüfung · <span id="schnellZahl"></span></h2>
+    <div class="hint" style="margin:0 0 10px">Foto ansehen, Verpackung antippen — fertig.
+      Oben das Medium prüfen, unten die Verpackung antippen — damit ist die Hülle
+      übernommen und einsortiert. Bei <b>Box</b> sucht der Mac mini danach die
+      enthaltenen Filme.</div>
+    <div id="einraeumListe" class="einraeum-liste" hidden>
+      <div class="el-kopf">Einräumen <span id="elZahl"></span></div>
+      <div id="elItems"></div>
+    </div>
+    <div id="schnell"><div class="leer">wird geladen …</div></div>
+  </div>
+
+  <div class="karte">
+    <h2>Kontrolle · <span id="kontrollZahl"></span></h2>
+    <div class="hint" style="margin:0 0 10px">Medium und Verpackung prüfen.
+      Steelbooks und Mediabooks bekommen eigene Zonen und werden getrennt sortiert.</div>
+    <div class="kfilter">
+      <button class="an" data-nur="">Alle</button>
+      <button data-nur="unklar">Nur ungeprüfte</button>
+    </div>
+    <div id="kontrolle"><div class="leer">wird geladen …</div></div>
+  </div>
+</section>
+
+<section class="seite" id="seiteWunsch">
+  <div class="karte">
+    <h2>Wunschliste · <span id="wunschZahl"></span></h2>
+    <div class="hint" style="margin:0 0 12px">Im Laden abfotografieren, einen Shop-Link
+      einwerfen oder einfach den Titel tippen. Mit Zielpreis meldet sich das Handy,
+      sobald es günstiger wird.</div>
+
+    <div class="wneu">
+      <button id="wFoto" class="whaupt">Im Laden fotografieren</button>
+      <input type="file" id="wFotoDatei" accept="image/*" capture="environment" hidden>
+      <input id="wLink" placeholder="Shop-Link einfügen (JPC, MediaMarkt, Turbine …)">
+      <div class="wzeile">
+        <input id="wTitel" placeholder="oder Titel">
+        <input id="wZiel" placeholder="Zielpreis" inputmode="decimal">
+        <button id="wAdd">Merken</button>
+      </div>
+      <div class="hint" id="wHint"></div>
+    </div>
+  </div>
+  <div class="karte">
+    <h2>Aktionen · <span id="aktZahl"></span></h2>
+    <div class="hint" style="margin:0 0 10px">Bündel-Aktionen aus den Schnäppchen-Feeds:
+      3 für 2, Mengenpreise, Rabatt-Wochenenden. Einzelne Preisrutsche meldet
+      die Preiswache oben.</div>
+    <div id="aktionen"><div class="leer">noch nicht geladen</div></div>
+    <button id="aktLaden" class="wneben">Aktionen suchen</button>
+  </div>
+
+  <div class="karte">
+    <h2>Beobachtet</h2>
+    <div id="wunschliste"><div class="leer">wird geladen …</div></div>
+    <button id="wPruefen" class="wneben">Preise jetzt nachsehen</button>
+  </div>
+</section>
+
+<section class="seite" id="seiteRegal">
+  <div class="karte" id="einstellungenKarte">
+    <h2>Einstellungen</h2>
+    <div class="hint" style="margin:0 0 10px">Keine Black-Box: KI-Zugang, Prompts und Dienste selbst festlegen.
+      Secrets werden verschlüsselt gespeichert und nie im Klartext angezeigt.</div>
+    <div id="einstellungen"><div class="leer">wird geladen …</div></div>
+  </div>
+  <div class="karte" style="border-color:rgba(90,169,255,.35)">
+    <h2 style="color:var(--uhd)">Regal scannen</h2>
+    <div class="hint" style="margin:0 0 10px">Ein Brett fotografieren — der Mac mini liest
+      die Rücken und trägt ein, was wirklich drinsteht. Danach zeigt „Ist" neben „Soll",
+      wo etwas verrutscht ist.</div>
+    <div class="rs-form">
+      <label>Zone
+        <select id="rsZone"></select></label>
+      <label>Turm
+        <input id="rsTurm" type="number" min="1" inputmode="numeric" placeholder="z. B. 2"></label>
+      <label>Ebene
+        <input id="rsEbene" type="number" min="1" inputmode="numeric" placeholder="1–3"></label>
+    </div>
+    <input id="rsFoto" type="file" accept="image/*" capture="environment" hidden>
+    <button id="rsKnopf" class="rs-btn">Foto vom Brett aufnehmen</button>
+    <div id="rsStatus" class="rs-status"></div>
+    <div id="rsErgebnis"></div>
+  </div>
+  <div class="karte">
+    <h2>Sammlung</h2>
+    <div class="gesamt"><span id="gesamt">0</span> <span style="font-size:14px;color:var(--faint)">Discs</span></div>
+  </div>
+  <div class="karte">
+    <h2>Abgleich mit Jellyfin · <span id="jfZahl"></span></h2>
+    <div class="hint" style="margin:0 0 10px">Welche Scheiben sind noch nicht gerippt?
+      Abgeglichen über die TMDB-ID, die Jellyfin selbst ermittelt hat — nur lesend,
+      der Medienserver wird nicht verändert.</div>
+    <div id="jellyfin"><div class="leer">wird geladen …</div></div>
+  </div>
+
+  <div class="karte">
+    <h2>Zonen und Belegung</h2>
+    <div id="zonen"><div class="leer">Noch nichts einsortiert.</div></div>
+  </div>
+  <div class="karte" style="border-color:rgba(224,96,60,.3)">
+    <h2 style="color:var(--alert)">Zuordnung prüfen · <span id="pruefZahl"></span></h2>
+    <div id="pruefen"><div class="leer">wird geladen …</div></div>
+  </div>
+  <div class="karte" style="border-color:rgba(224,96,60,.28)">
+    <h2 style="color:var(--alert)">Dubletten · <span id="dubZahl"></span></h2>
+    <div id="dubletten"><div class="leer">wird geladen …</div></div>
+  </div>
+  <div class="karte" style="border-color:rgba(233,161,59,.3)">
+    <h2 style="color:var(--amber)">Vielleicht eine Box · <span id="boxZahl"></span></h2>
+    <div id="boxen"><div class="leer">wird geladen …</div></div>
+  </div>
+  <div class="karte">
+    <h2>Lücken in Reihen</h2>
+    <div class="lkopf">
+      <select id="lAnteil">
+        <option value="0.8">nur fast vollständige Reihen (ab 80 %)</option>
+        <option value="0.5" selected>ab der Hälfte</option>
+        <option value="0.25">ab einem Viertel</option>
+        <option value="0">alles, auch angefangene</option>
+      </select>
+      <button id="lWunsch">Auf die Wunschliste</button>
+    </div>
+    <div class="hint" id="lHint" style="margin:0 0 10px">Fehlende Teile deiner Reihen
+      auf die Wunschliste setzen. Noch nicht erschienene bleiben draußen — die kann
+      man nicht kaufen. Je vollständiger eine Reihe, desto höher die Priorität.</div>
+    <div id="luecken"><div class="leer">wird geladen …</div></div>
+  </div>
+  <div class="karte">
+    <h2>Franchises</h2>
+    <div id="franchises"><div class="leer">wird geladen …</div></div>
+  </div>
+  <div class="karte">
+    <h2>Zuletzt erfasst</h2>
+    <div id="liste"><div class="leer">Noch nichts.</div></div>
+  </div>
+</section>
+
+</main>
+
+<nav class="tabs">
+  <button class="tab on" data-s="Home"><span class="ic">▤</span>Regal</button>
+  <button class="tab" data-s="Suche"><span class="ic">⌕</span>Suche</button>
+  <button class="tab" data-s="Wunsch"><span class="ic">☆</span>Wunsch</button>
+  <button class="tab" data-s="Erfassen"><span class="ic">◉</span>Erfassen</button>
+  <button class="tab" data-s="Kontrolle"><span class="ic">⚑</span>Prüfen</button>
+  <button class="tab" data-s="Sortieren"><span class="ic">⇅</span>Sortieren</button>
+  <button class="tab" data-s="Regal"><span class="ic">⚙</span>Pflege</button>
+</nav>
+
+<input type="file" id="fileShot" accept="image/*" capture="environment">
+<input type="file" id="filePick" accept="image/*" multiple>
+<canvas id="leinwand" style="display:none"></canvas>
+<script src="/suche.js?v=57"></script>
+<div class="toast" id="toast"></div>
+<div class="lupe" id="lupe">
+  <div class="lupe-kopf">
+    <span id="lupeTitel"></span>
+    <button id="lupeZu">Schließen</button>
+  </div>
+  <div class="lupe-buehne" id="lupeBuehne">
+    <img id="lupeBild" alt="">
+  </div>
+  <div class="lupe-fuss">
+    <button data-zoom="-">−</button>
+    <span id="lupeStufe">100 %</span>
+    <button data-zoom="+">+</button>
+    <button data-zoom="0">zurücksetzen</button>
+  </div>
+</div>
+<div class="modal" id="blogModal">
+  <div class="box">
+    <h3>Für den Blog vormerken</h3>
+    <p id="blogTitel" style="color:var(--amber);font-weight:600;margin-top:2px"></p>
+    <label>Persönlich — warum steht der bei dir?</label>
+    <div class="hilfe">Was du mit dem Film verbindest, woher du ihn kennst, was dich
+      stört oder freut. Der Teil, den kein Datenblatt hat — daraus wird der Einstieg.</div>
+    <textarea id="bPersoenlich" rows="3" placeholder="z. B. erster Film, den ich im Kino allein gesehen habe — die Busszene hat mich damals umgehauen"></textarea>
+    <label>Bild am OLED — Schwarzwert, Korn, Banding?</label>
+    <textarea id="bOled" rows="2" placeholder="z. B. tiefes Schwarz, feines Korn, kein Banding"></textarea>
+    <label>Bild auf der Leinwand — was bleibt bei 100 Zoll?</label>
+    <textarea id="bBeamer" rows="2" placeholder="z. B. dunkle Szenen saufen ab, Farben top"></textarea>
+    <label>Ton deutsch gegen Original</label>
+    <div class="hilfe" id="bTonHilfe"></div>
+    <textarea id="bTon" rows="2" placeholder="z. B. deutsche Spur leiser, Effekte flacher"></textarea>
+    <label>Scheibe oder Streaming?</label>
+    <textarea id="bUrteil" rows="2" placeholder="die eine Frage, wegen der die Leser kommen"></textarea>
+    <div class="blogknoepfe">
+      <button id="bSpeichern">Nur merken</button>
+      <button id="bEntwurf">Gerüst zeigen</button>
+      <button id="bSchreiben" class="haupt">Artikel schreiben lassen</button>
+    </div>
+    <div id="blogEntwurf" style="display:none">
+      <label>Entwurf — Technik aus den Daten, Rest von dir</label>
+      <textarea id="blogText" rows="12"></textarea>
+      <button id="bKopieren" class="haupt" style="width:100%;margin-top:8px">In die Zwischenablage</button>
+    </div>
+    <button class="abbrechen" id="blogAbbrechen">Schließen</button>
+  </div>
+</div>
+<div class="modal" id="korrModal">
+  <div class="box">
+    <h3>Welcher Film ist das?</h3>
+    <p>Such den richtigen Titel und tipp ihn an. Hilft bei Hüllen ohne
+       brauchbaren Text — Steelbooks tragen oft nur ein Logo.</p>
+    <div class="korrfotos" id="korrFotos"></div>
+    <div class="korrmodus">
+      <button class="an" data-modus="film">Einzelner Film</button>
+      <button data-modus="reihe">Ganze Reihe</button>
+    </div>
+    <label class="anzahlfeld" id="anzahlFeld" style="display:none">
+      Nur die ersten <input type="number" id="korrAnzahl" min="2" max="30" placeholder="alle">
+      Teile — falls die Box nicht die komplette Reihe enthält</label>
+    <label class="ergaenzen"><input type="checkbox" id="korrErgaenzen">
+      Als <b>weiteren Film</b> hinzufügen — für Mediabooks und Doppelsets mit
+      zwei Filmen auf einer Hülle</label>
+    <input id="korrQ" type="search" placeholder="Titel eingeben" autocomplete="off">
+    <div id="korrTreffer"></div>
+    <button class="abbrechen" id="korrAbbrechen">Abbrechen</button>
+  </div>
+</div>
+<div class="modal" id="slotModal">
+  <div class="box">
+    <h3>Platz bearbeiten</h3>
+    <p id="slotPos" style="color:var(--amber);font-weight:600;margin-top:2px"></p>
+    <label>Film einsetzen (aus deiner Sammlung)</label>
+    <input id="slotQ" type="search" placeholder="Titel suchen …" autocomplete="off">
+    <div id="slotTreffer"></div>
+    <label>Nicht dabei? Film aus TMDB nachtragen (neu in die Sammlung)</label>
+    <div style="display:flex;gap:8px">
+      <input id="slotTmdbQ" type="search" placeholder="Titel bei TMDB suchen …" autocomplete="off" style="flex:1">
+      <select id="slotTmdbMedium" title="Medium" style="flex:none;width:90px">
+        <option value="bd">Blu-ray</option><option value="uhd">4K UHD</option><option value="dvd">DVD</option>
+      </select>
+    </div>
+    <div id="slotTmdbTreffer"></div>
+    <label>Oder Lücke hier einfügen (Reservierung) — der Rest rückt einen weiter</label>
+    <div style="display:flex;gap:8px">
+      <input id="slotLabel" type="text" placeholder="z. B. Deadpool 1" style="flex:1">
+      <button id="slotReserv" class="haupt">Lücke einfügen</button>
+    </div>
+    <div style="display:flex;gap:8px;margin-top:12px">
+      <button id="slotLeer">Leeren</button>
+      <button id="slotReset">Zurücksetzen</button>
+    </div>
+    <button class="abbrechen" id="slotAbbr">Schließen</button>
+  </div>
+</div>
+<div class="modal" id="turmModal">
+  <div class="box">
+    <h3>Regal einrichten</h3>
+    <p id="turmZone" style="color:var(--amber);font-weight:600;margin-top:2px"></p>
+    <div id="turmEmpf" class="hilfe" style="margin:0 0 12px"></div>
+    <div style="display:flex;gap:10px">
+      <label style="flex:1">Türme<input id="turmAnzahl" type="number" min="1" max="50" inputmode="numeric"></label>
+      <label style="flex:1">Module je Turm<input id="turmModule" type="number" min="1" max="20" value="3" inputmode="numeric"></label>
+    </div>
+    <button id="turmAnlegenBtn" class="haupt" style="width:100%;margin-top:12px">Anlegen</button>
+    <button class="abbrechen" id="turmAbbr">Abbrechen</button>
+  </div>
+</div>
+<div class="modal" id="teilenModal">
+  <div class="box">
+    <h3>Wo fängt die nächste Disc an?</h3>
+    <p>Tipp das erste Foto des zweiten Films an. Beide Teile werden danach neu ausgewertet.</p>
+    <div class="fotos" id="teilenFotos"></div>
+    <button class="abbrechen" id="teilenAbbrechen">Abbrechen</button>
+  </div>
+</div>
+
+<script>
+const $ = s => document.querySelector(s);
+const API = '';
+const SICHER = window.isSecureContext;
+
+function uuid() {
+  try { if (crypto?.randomUUID) return crypto.randomUUID(); } catch {}
+  try {
+    const b = new Uint8Array(16); crypto.getRandomValues(b);
+    b[6]=(b[6]&0x0f)|0x40; b[8]=(b[8]&0x3f)|0x80;
+    const h=[...b].map(x=>x.toString(16).padStart(2,'0')).join('');
+    return `${h.slice(0,8)}-${h.slice(8,12)}-${h.slice(12,16)}-${h.slice(16,20)}-${h.slice(20)}`;
+  } catch {}
+  return 'x'+Date.now().toString(16)+Math.random().toString(16).slice(2,10);
+}
+const hint = (t,c='') => { const h=$('#hint'); h.className='hint '+c; h.textContent=t; };
+const toast = (t,ms=2200) => { const e=$('#toast'); e.textContent=t; e.classList.add('on');
+  clearTimeout(e._t); e._t=setTimeout(()=>e.classList.remove('on'),ms); };
+window.onerror = (m,_s,l) => hint('Fehler: '+m+' (Zeile '+l+')','bad');
+window.onunhandledrejection = e => hint('Fehler: '+(e.reason?.message||e.reason),'bad');
+
+/* ---------------- Warteschlange ---------------- */
+let db;
+const openDb = () => new Promise((res,rej)=>{
+  const r = indexedDB.open('filmsammlung',1);
+  r.onupgradeneeded = () => { const d=r.result;
+    if(!d.objectStoreNames.contains('queue'))   d.createObjectStore('queue',{keyPath:'id'});
+    if(!d.objectStoreNames.contains('gruppen')) d.createObjectStore('gruppen',{keyPath:'lokal'}); };
+  r.onsuccess=()=>res(r.result); r.onerror=()=>rej(r.error);
+});
+const tx=(s,m='readonly')=>db.transaction(s,m).objectStore(s);
+const put=(s,v)=>new Promise(r=>{tx(s,'readwrite').put(v).onsuccess=()=>r()});
+const del=(s,k)=>new Promise(r=>{tx(s,'readwrite').delete(k).onsuccess=()=>r()});
+const all=s=>new Promise(r=>{const q=tx(s).getAll();q.onsuccess=()=>r(q.result)});
+const get=(s,k)=>new Promise(r=>{const q=tx(s).get(k);q.onsuccess=()=>r(q.result)});
+
+/* ---------------- Zustand ---------------- */
+let gruppe=null, imFall=0, sendend=false, stream=null;
+
+/* ---------------- Kamera ---------------- */
+async function kameraStarten() {
+  if (!SICHER || !navigator.mediaDevices?.getUserMedia) { keineKamera(); return; }
+  if (stream && stream.active) return;
+  // Drei Anlaeufe: Safari lehnt zu enge Vorgaben mit OverconstrainedError ab,
+  // statt sie abzuschwaechen. Also von Wunsch- bis Minimalanforderung.
+  const versuche = [
+    { video: { facingMode: { ideal: 'environment' },
+               width: { ideal: 3840 }, height: { ideal: 2160 } }, audio: false },
+    { video: { facingMode: 'environment' }, audio: false },
+    { video: true, audio: false },
+  ];
+  let letzter = null;
+  for (const c of versuche) {
+    try {
+      stream = await navigator.mediaDevices.getUserMedia(c);
+      const v = $('#video'); v.srcObject = stream; await v.play();
+      $('#cam').classList.remove('aus');
+      $('#keinCam').style.display = 'none';
+      $('#blase').style.display = 'block';
+      const s = stream.getVideoTracks()[0].getSettings();
+      $('#stand').textContent = `bereit · ${s.width}×${s.height}`;
+      return;
+    } catch (e) { letzter = e; }
+  }
+  keineKamera(letzter);
+}
+
+function kameraStoppen() {
+  if (stream) { try { stream.getTracks().forEach(t => t.stop()); } catch(e){} stream = null; }
+  const v = $('#video'); if (v) v.srcObject = null;
+  const cam = $('#cam'); if (cam) cam.classList.add('aus');
+}
+
+function keineKamera(fehler) {
+  const el = $('#keinCam');
+  el.style.display = 'block';
+  if (!SICHER) {
+    el.innerHTML = `<b>Kein Live-Sucher über HTTP.</b><br>
+      Der Auslöser macht Einzelfotos — iOS fragt dabei jedes Mal nach.<br><br>
+      Für Dauerfeuer Zertifikat installieren und
+      <b>https://${location.hostname}:5445</b> nutzen:
+      <a class="cert" href="/cert.crt" download>Zertifikat laden</a>`;
+    return;
+  }
+  const name = fehler?.name || '';
+  const erklaerung =
+      name === 'NotAllowedError'    ? 'Der Kamerazugriff wurde abgelehnt.<br>In Safari: <b>aA</b> in der Adresszeile → Website-Einstellungen → Kamera → <b>Erlauben</b>. Als Home-Bildschirm-App: einmal löschen und neu ablegen.'
+    : name === 'NotFoundError'      ? 'Keine Kamera gefunden.'
+    : name === 'NotReadableError'   ? 'Die Kamera ist von einer anderen App belegt. Schließ sie und versuch es nochmal.'
+    : name === 'OverconstrainedError' ? 'Die Kamera unterstützt die angeforderte Auflösung nicht.'
+    : (fehler ? String(fehler.message || fehler) : '');
+  el.innerHTML = `<b>Kamera nicht verfügbar.</b><br>${erklaerung}
+    <br><br><a class="cert" href="#" id="camNochmal">Nochmal versuchen</a>
+    <div style="margin-top:14px;font-size:11px;color:var(--faint)">
+      Der Auslöser unten macht solange Einzelfotos.<br>Fehler: ${name || 'unbekannt'}
+    </div>`;
+  const b = $('#camNochmal');
+  if (b) b.onclick = ev => { ev.preventDefault(); el.style.display='none'; kameraStarten(); };
+}
+
+async function knipsen() {
+  const v = $('#video');
+  if (!v.videoWidth) return;
+  const c = $('#leinwand');
+  c.width = v.videoWidth; c.height = v.videoHeight;
+  c.getContext('2d').drawImage(v, 0, 0);
+  $('#blitz').classList.remove('an'); void $('#blitz').offsetWidth; $('#blitz').classList.add('an');
+  const blob = await new Promise(r => c.toBlob(r, 'image/jpeg', 0.92));
+  await aufnehmen(blob);
+}
+
+/* ---------------- Aufnehmen ---------------- */
+async function aufnehmen(blob) {
+  if (!gruppe) { gruppe = uuid(); imFall = 0;
+                 await put('gruppen',{lokal:gruppe,server:null,offen:true}); }
+  // Rolle ergibt sich aus der Reihenfolge -- nichts vorher festzulegen.
+  const rolle = imFall === 0 ? 'vorderseite' : (imFall === 1 ? 'rueckseite' : 'sonstige');
+  await put('queue',{id:uuid(), gruppe, rolle, blob, ts:Date.now()});
+  imFall++;
+  merkeStand(); vorschau(blob);
+  $('#blase').textContent = imFall;
+  $('#btnFertig').disabled = false;
+  $('#btnFertig').textContent = `Fertig (${imFall})`;
+  hint(imFall===1 ? 'Vorderseite drin. Weiter mit der Rückseite.'
+                  : `${imFall} Fotos in diesem Fall. Beliebig viele möglich.`);
+  senden();
+}
+
+$('#btnKnips').onclick = () => stream ? knipsen() : $('#fileShot').click();
+$('#btnPick').onclick  = () => $('#filePick').click();
+
+$('#fileShot').onchange = async e => {
+  const f = e.target.files[0];
+  if (!f) { e.target.value=''; return; }
+  try { const b = new Blob([await f.arrayBuffer()],{type:f.type||'image/jpeg'});
+        e.target.value=''; await aufnehmen(b); }
+  catch (err) { e.target.value=''; hint('Foto nicht gespeichert: '+(err.message||err),'bad'); }
+};
+
+$('#filePick').onchange = async e => {
+  const fs=[...e.target.files]; e.target.value='';
+  if(!fs.length) return;
+  hint(`${fs.length} Bilder werden übertragen …`);
+  const fd=new FormData(); fs.forEach(f=>fd.append('dateien',f,f.name)); fd.append('kanal','kurzbefehl');
+  try {
+    const j = await (await fetch(API+'/api/stapel',{method:'POST',body:fd})).json();
+    hint(`${j.fotos} Fotos → ${j.vorgaenge} Discs, nach Aufnahmezeit gruppiert.`
+        + (j.unscharf?` ${j.unscharf} zu klein.`:''), j.unscharf?'warn':'');
+    toast(`${j.vorgaenge} Discs angelegt`); liste(); zaehler();
+  } catch(err){ hint('Upload fehlgeschlagen: '+err.message,'bad'); }
+};
+
+function vorschau(b){ const i=document.createElement('img'); i.src=URL.createObjectURL(b); $('#strip').appendChild(i); }
+
+$('#btnFertig').onclick = () => fallSchliessen();
+async function fallSchliessen(){
+  if(!gruppe) return;
+  const g=await get('gruppen',gruppe); if(g){ g.offen=false; await put('gruppen',g); }
+  toast(`Disc mit ${imFall} Foto${imFall==1?'':'s'} gespeichert`);
+  gruppe=null; imFall=0; merkeStand();
+  $('#blase').textContent='0'; $('#strip').innerHTML='';
+  $('#btnFertig').disabled=true; $('#btnFertig').textContent='Fertig';
+  hint('Nächste Disc.');
+  senden();
+}
+
+function merkeStand(){ gruppe ? localStorage.setItem('stand',JSON.stringify({gruppe,imFall}))
+                             : localStorage.removeItem('stand'); }
+async function holeStand(){
+  try{
+    const s=JSON.parse(localStorage.getItem('stand')||'null'); if(!s?.gruppe) return;
+    const g=await get('gruppen',s.gruppe); if(!g||!g.offen){ localStorage.removeItem('stand'); return; }
+    gruppe=s.gruppe; imFall=s.imFall||0;
+    $('#blase').textContent=imFall;
+    $('#btnFertig').disabled=imFall===0;
+    $('#btnFertig').textContent=`Fertig (${imFall})`;
+    (await all('queue')).filter(q=>q.gruppe===gruppe).forEach(q=>vorschau(q.blob));
+    if(imFall) hint(`Angefangene Disc mit ${imFall} Foto${imFall==1?'':'s'} fortgesetzt.`);
+  }catch{}
+}
+
+/* ---------------- Hochladen ---------------- */
+async function serverGruppe(lokal){
+  const g=await get('gruppen',lokal); if(g?.server) return g.server;
+  const fd=new FormData();
+  fd.append('modus', localStorage.getItem('huellenart') || 'frei');
+  fd.append('kanal','app');
+  const r=await fetch(API+'/api/vorgang',{method:'POST',body:fd});
+  if(!r.ok) throw new Error('Vorgang anlegen fehlgeschlagen');
+  const j=await r.json(); await put('gruppen',{...g,lokal,server:j.id}); return j.id;
+}
+async function senden(){
+  if(sendend) return; sendend=true;
+  let stau = 0;
+  try{
+    let rest=await all('queue'); const gesamt=rest.length; let fertig=0;
+    while(rest.length){
+      const e=rest.shift();
+      try{
+        const sid=await serverGruppe(e.gruppe);
+        const fd=new FormData(); fd.append('datei',e.blob,'foto.jpg'); fd.append('rolle',e.rolle);
+        const r=await fetch(`${API}/api/vorgang/${sid}/foto`,{method:'POST',body:fd});
+        if(!r.ok) throw new Error('HTTP '+r.status);
+        const j=await r.json();
+        if(j.scharf===false) hint('Ein Foto ist zu klein für die Auswertung — näher ran.','warn');
+        await del('queue',e.id); fertig++; stau = 0;
+        $('#prog').style.width=Math.round(fertig/gesamt*100)+'%';
+      }catch(err){
+        hint('Kein Netz — '+(rest.length+1)+' Fotos warten auf dem Handy. '
+             +'Wird automatisch nachgeholt, einfach weiterfotografieren.','warn');
+        setTimeout(senden,8000); return;
+      }
+    }
+    for(const g of await all('gruppen')){
+      if(!g.offen && g.server){
+        await fetch(`${API}/api/vorgang/${g.server}/fertig`,{method:'POST'});
+        await del('gruppen',g.lokal);
+      }
+    }
+    if(gesamt){ $('#prog').style.width='0'; liste(); zaehler(); }
+  } finally { sendend=false; diag(); }
+}
+
+/* ---------------- Anzeige ---------------- */
+async function zaehler(){
+  try{ const s=await (await fetch(API+'/api/status')).json();
+       erreichbar=true; $('#zaehler').innerHTML=`<b>${s.fotos}</b> Fotos<br>${s.vorgaenge} Discs`; }
+  catch{ erreichbar=false; $('#zaehler').innerHTML='<b>offline</b><br>Syno weg'; }
+  diag();
+}
+let erreichbar = true;
+async function diag(){
+  try{
+    const q = (await all('queue')).length;
+    $('#diag').textContent = (q?`${q} warten · `:'')
+      + (SICHER?'HTTPS':'HTTP, kein Live-Sucher') + ' · '
+      + (navigator.onLine?'online':'offline');
+    const b = $('#warteband');
+    if (q && !erreichbar) {
+      b.className = 'warteband on';
+      b.innerHTML = `<b>${q} Foto${q==1?'':'s'} warten auf den Upload</b>
+        Der Server ist nicht erreichbar. Geh ins WLAN, in dem die Synology hängt,
+        und lass die App offen — dann laden sie von selbst hoch. Nichts geht verloren.`;
+    } else if (q) {
+      b.className = 'warteband on ok';
+      b.innerHTML = `<b>${q} Foto${q==1?'':'s'} werden hochgeladen</b>
+        App bitte offen lassen.`;
+    } else {
+      b.className = 'warteband';
+    }
+  }catch{}
+}
+async function liste(){
+  try{
+    const v=await (await fetch(API+'/api/warteschlange?limit=25')).json();
+    if(!v.length){ $('#liste').innerHTML='<div class="leer">Noch nichts.</div>'; return; }
+    $('#liste').innerHTML=v.map(x=>{
+      const wann=new Date(x.erstellt_am).toLocaleTimeString('de-DE',{hour:'2-digit',minute:'2-digit'});
+      const bereit = x.status==='pruefen';
+      const fertig = x.status==='bestaetigt';
+      const st = fertig ? ['ok','in Sammlung']
+               : x.alles_scharf===false ? ['bad','zu klein'] : ['wait','wartet'];
+      return `<div class="reihe" data-v="${x.id}">
+        <img src="/fotos/${x.erstes_foto||''}" onerror="this.style.visibility='hidden'">
+        <span class="t"><b>${x.titel || x.ean_erkannt || 'wird ausgewertet …'}</b>
+          <span>${x.fotos} Foto${x.fotos==1?'':'s'} · ${wann}${x.hinweis?' · '+x.hinweis:''}</span></span>
+        ${bereit ? `<button class="pill ok" data-ok="${x.id}">übernehmen</button>`
+                 : `<span class="pill ${st[0]}">${st[1]}</span>`}
+        <button class="pill" data-korr="${x.id}">Film?</button>
+        ${x.fotos>1 ? `<button class="pill" data-teilen="${x.id}">teilen</button>` : ''}
+      </div>`;
+    }).join('');
+  }catch{}
+}
+
+// Film von Hand zuordnen. Der Dialog zeigt die eigenen Fotos, damit man
+// die Huelle sieht statt blind zu raten.
+let korrTimer = null;
+
+async function korrOeffnen(vid){          // Weg über die Erfassungsliste
+  try{
+    const v = await (await fetch(`/api/vorschlag/${vid}`)).json();
+    if (v.release_id) korrigierenOeffnen(v.release_id, v.produkttitel || '');
+    else toast('Noch keine Auswertung vorhanden');
+  }catch{ toast('Vorgang nicht ladbar'); }
+}
+
+$('#korrQ').addEventListener('input', () => {
+  clearTimeout(korrTimer);
+  korrTimer = setTimeout(() => tmdbSuchen($('#korrQ').value), 300);
+});
+$('#korrAbbrechen').onclick = () => $('#korrModal').classList.remove('on');
+// Sammelboxen sind selbst kein Film ("Asterix - Die grosse Edition" mit
+// 20 Blu-rays). Dafuer die ganze Reihe auf die Huelle legen.
+let korrModus = 'film';
+// Der Keller-Fall: ein ganzes Brett Mediabooks, Rueckseiten leer. Statt jede
+// Huelle spaeter von Hand zu korrigieren, einmal umstellen und durchknipsen.
+(function(){
+  const w = $('#huellenart');
+  w.value = localStorage.getItem('huellenart') || 'frei';
+  const zeigen = () => {
+    w.classList.toggle('an', w.value !== 'frei');
+    if (w.value !== 'frei')
+      hint(`Alles Folgende wird als ${w.selectedOptions[0].text.replace('nur ','')} gespeichert.`, 'warn');
+  };
+  w.onchange = () => { localStorage.setItem('huellenart', w.value); zeigen(); };
+  zeigen();
+})();
+
+$('.korrmodus').addEventListener('click', e => {
+  const b = e.target.closest('[data-modus]'); if(!b) return;
+  korrModus = b.dataset.modus;
+  document.querySelectorAll('.korrmodus button').forEach(x=>x.classList.toggle('an', x===b));
+  $('#korrErgaenzen').closest('label').style.display = korrModus==='reihe' ? 'none' : 'flex';
+  $('#anzahlFeld').style.display = korrModus==='reihe' ? 'flex' : 'none';
+  tmdbSuchen($('#korrQ').value);
+});
+
+$('#korrModal').addEventListener('click', async e => {
+  if (e.target === $('#korrModal')) { $('#korrModal').classList.remove('on'); return; }
+  const c = e.target.closest('[data-coll]');
+  if (c) {
+    try{
+      const n = parseInt($('#korrAnzahl').value, 10);
+      const r = await fetch(`/api/release/${korrRid}/reihe?collection_id=${c.dataset.coll}`
+                            + (n > 1 ? `&anzahl=${n}` : ''), {method:'POST'});
+      const j = await r.json();
+      $('#korrModal').classList.remove('on');
+      toast(`${j.titel} — ${j.filme} Filme`, 3600);
+      liste(); suchen($('#q').value||''); pruefliste(); luecken(); uebersicht();
+    }catch{ toast('Reihe konnte nicht gesetzt werden'); }
+    return;
+  }
+  const t = e.target.closest('[data-tmdb]'); if(!t) return;
+  try{
+    const erg = $('#korrErgaenzen').checked;
+    const r = await fetch(`/api/release/${korrRid}/film?tmdb_id=${t.dataset.tmdb}`
+                          + `&ergaenzen=${erg}&art=${t.dataset.art || 'movie'}`, {method:'POST'});
+    const j = await r.json();
+    $('#korrModal').classList.remove('on');
+    $('#korrErgaenzen').checked = false;
+    toast(`Gesetzt: ${j.titel}`, 3400);
+    // Alle Ansichten nachziehen -- sonst bleibt der korrigierte Eintrag in
+    // der Prüfliste stehen und es sieht aus, als wäre nichts passiert.
+    liste();
+    if (typeof suchen === 'function')    suchen($('#q').value || '');
+    if (typeof pruefliste === 'function') pruefliste();
+    if (typeof luecken === 'function')    luecken();
+    if (typeof boxVerdacht === 'function') boxVerdacht();
+    if (typeof uebersicht === 'function') uebersicht();
+  }catch(err){ toast('Zuordnung fehlgeschlagen'); }
+});
+
+// Knoepfe auf den Trefferkarten
+$('#treffer').addEventListener('click', e => {
+  const p = e.target.closest('[data-person]');
+  if (p) {
+    document.querySelector('#q').value = p.dataset.person;
+    suchen(p.dataset.person);
+    document.querySelector('main').scrollTo({top:0, behavior:'smooth'});
+    return;
+  }
+  const k = e.target.closest('[data-korr-rid]');
+  if (k) { korrigierenOeffnen(k.dataset.korrRid, k.dataset.titel); return; }
+  const b = e.target.closest('[data-blog]');
+  if (b) { blogOeffnen(b.dataset.blog); return; }
+});
+
+$('#blogAbbrechen').onclick = () => $('#blogModal').classList.remove('on');
+$('#bSpeichern').onclick    = () => blogSpeichern(false);
+$('#bEntwurf').onclick      = () => blogSpeichern(true);
+$('#bKopieren').onclick = async () => {
+  const t = $('#blogText');
+  try { await navigator.clipboard.writeText(t.value); toast('Entwurf kopiert'); }
+  catch { t.select(); document.execCommand('copy'); toast('Entwurf kopiert'); }
+};
+
+// Vorgang teilen -- wenn beim Erfassen einmal "Fertig" vergessen wurde.
+let teilenVid = null;
+async function teilenOeffnen(vid){
+  teilenVid = vid;
+  const fs = await (await fetch(`/api/vorgang/${vid}/fotos`)).json();
+  $('#teilenFotos').innerHTML = fs.map((f,i)=>`
+    <figure class="${i===0?'erstes':''}" data-ab="${f.nr}">
+      <img src="/fotos/${f.pfad}">
+      <figcaption>${i===0 ? 'Start' : 'ab hier'}</figcaption>
+    </figure>`).join('');
+  $('#teilenModal').classList.add('on');
+}
+$('#teilenAbbrechen').onclick = () => $('#teilenModal').classList.remove('on');
+$('#teilenModal').addEventListener('click', async e => {
+  if (e.target === $('#teilenModal')) { $('#teilenModal').classList.remove('on'); return; }
+  const f = e.target.closest('figure[data-ab]'); if(!f || f.classList.contains('erstes')) return;
+  $('#teilenModal').classList.remove('on');
+  try{
+    const r = await fetch(`/api/vorgang/${teilenVid}/teilen?ab=${f.dataset.ab}`,{method:'POST'});
+    if(!r.ok) throw new Error(await r.text());
+    const j = await r.json();
+    toast(`Geteilt: ${j.fotos_alt} + ${j.fotos_neu} Fotos — werden neu ausgewertet`, 3600);
+    liste(); zaehler();
+  }catch(err){ toast('Teilen fehlgeschlagen'); }
+});
+
+// Vorgang in die Sammlung uebernehmen -- danach hat der Film einen Regalplatz.
+/* ---------------- Bildansicht mit Zoom ---------------- */
+// Ein neues Tab reisst aus der App heraus und verliert den Zustand. Deshalb
+// eine eigene Lupe: doppeltippen zoomt, zwei Finger stufenlos, ziehen schiebt.
+let lupeZ = 1, lupeX = 0, lupeY = 0, lupeStart = null, lupeDist = 0, lupeTipp = 0;
+
+function lupeMalen(){
+  const b = $('#lupeBild');
+  b.style.transform = `translate(${lupeX}px, ${lupeY}px) scale(${lupeZ})`;
+  $('#lupeStufe').textContent = Math.round(lupeZ * 100) + ' %';
+}
+function lupeSetzen(z, ax, ay){
+  const alt = lupeZ;
+  lupeZ = Math.min(6, Math.max(1, z));
+  if (lupeZ === 1) { lupeX = lupeY = 0; }
+  else if (ax !== undefined) {
+    const f = lupeZ / alt;
+    lupeX = ax - (ax - lupeX) * f;
+    lupeY = ay - (ay - lupeY) * f;
+  }
+  lupeMalen();
+}
+function bildAnsicht(src, titel){
+  $('#lupeBild').src = src;
+  $('#lupeTitel').textContent = titel || '';
+  lupeZ = 1; lupeX = lupeY = 0; lupeMalen();
+  $('#lupe').classList.add('on');
+}
+$('#lupeZu').onclick = () => $('#lupe').classList.remove('on');
+$('.lupe-fuss').addEventListener('click', e => {
+  const b = e.target.closest('[data-zoom]'); if(!b) return;
+  if (b.dataset.zoom === '+') lupeSetzen(lupeZ * 1.5);
+  else if (b.dataset.zoom === '-') lupeSetzen(lupeZ / 1.5);
+  else lupeSetzen(1);
+});
+
+const buehne = $('#lupeBuehne');
+buehne.addEventListener('touchstart', e => {
+  if (e.touches.length === 2) {
+    lupeDist = Math.hypot(e.touches[0].clientX - e.touches[1].clientX,
+                          e.touches[0].clientY - e.touches[1].clientY);
+  } else if (e.touches.length === 1) {
+    lupeStart = {x: e.touches[0].clientX - lupeX, y: e.touches[0].clientY - lupeY};
+    const jetzt = Date.now();
+    if (jetzt - lupeTipp < 300) lupeSetzen(lupeZ > 1 ? 1 : 2.5);
+    lupeTipp = jetzt;
+  }
+}, {passive: true});
+buehne.addEventListener('touchmove', e => {
+  if (e.touches.length === 2 && lupeDist) {
+    const d = Math.hypot(e.touches[0].clientX - e.touches[1].clientX,
+                         e.touches[0].clientY - e.touches[1].clientY);
+    lupeSetzen(lupeZ * (d / lupeDist));
+    lupeDist = d;
+  } else if (e.touches.length === 1 && lupeStart && lupeZ > 1) {
+    lupeX = e.touches[0].clientX - lupeStart.x;
+    lupeY = e.touches[0].clientY - lupeStart.y;
+    lupeMalen();
+  }
+  e.preventDefault();
+}, {passive: false});
+buehne.addEventListener('touchend', () => { lupeDist = 0; lupeStart = null; }, {passive: true});
+buehne.addEventListener('dblclick', () => lupeSetzen(lupeZ > 1 ? 1 : 2.5));
+buehne.addEventListener('wheel', e => {
+  e.preventDefault(); lupeSetzen(lupeZ * (e.deltaY < 0 ? 1.12 : 0.89));
+}, {passive: false});
+
+// Fotos im Korrektur-Dialog in der Lupe oeffnen
+$('#korrFotos').addEventListener('click', e => {
+  const a = e.target.closest('a[href^="/fotos/"]'); if(!a) return;
+  e.preventDefault();
+  bildAnsicht(a.getAttribute('href'), a.querySelector('span')?.textContent || '');
+});
+$('#teilenFotos').addEventListener('click', e => {
+  const i = e.target.closest('img'); if(!i || !e.altKey) return;
+}, true);
+
+// Falscher Film? Derselbe Dialog wie in der Suche -- mit den eigenen Fotos.
+$('#kontrolle').addEventListener('click', e => {
+  const bild = e.target.closest('.kbild');
+  if (bild && bild.dataset.gross && bild.dataset.gross !== '/fotos/') {
+    bildAnsicht(bild.dataset.gross, bild.dataset.titel); return;
+  }
+  const b = e.target.closest('[data-korr-rid]');
+  if (b) korrigierenOeffnen(b.dataset.korrRid, b.dataset.titel);
+});
+
+// Kontrolle: Aenderung sofort speichern, Zone wird neu bestimmt
+// Sortierplan
+function regelAn(name) {
+  const r = document.querySelector(`.regel[data-regel="${name}"]`);
+  return !!(r && r.classList.contains('an'));
+}
+function planParams() {
+  // Aus den Kacheln wird die Gruppierung zusammengesetzt: Franchise setzt
+  // Reihen voraus, deshalb die Reihenfolge.
+  const gruppierung = regelAn('franchise') ? 'reihe_und_franchise'
+                    : regelAn('reihen')    ? 'reihe' : 'keine';
+  return new URLSearchParams({
+    zone: $('#sZone').value,
+    gruppierung,
+    luecken: regelAn('luecken'),
+    blockluft: regelAn('blockluft') ? 1 : 0,
+    frei: $('#sFrei').value,
+  }).toString();
+}
+document.querySelector('#sRegeln')?.addEventListener('click', e => {
+  const r = e.target.closest('.regel'); if (!r) return;
+  r.classList.toggle('an');
+  // Franchise ohne Reihen ergibt keinen Sinn -- dann beides an.
+  if (r.dataset.regel === 'franchise' && r.classList.contains('an'))
+    document.querySelector('.regel[data-regel="reihen"]').classList.add('an');
+  if (r.dataset.regel === 'reihen' && !r.classList.contains('an'))
+    document.querySelector('.regel[data-regel="franchise"]').classList.remove('an');
+  $('#sRechnen').click();
+});
+$('#sRechnen').onclick = async () => {
+  $('#sVorschau').textContent = 'wird gerechnet …';
+  try{
+    const d = await (await fetch('/api/sortierplan?' + planParams())).json();
+    const noetig = d.huellen + d.freigelassen + (d.luft_plaetze || 0);
+    $('#sVorschau').innerHTML =
+      `<b>${d.zone_name}</b>: ${d.huellen} Hüllen mit ${d.filme} Filmen`
+      + (d.boxen ? ` (davon ${d.boxen} Boxen)` : '')
+      + (d.luft_plaetze ? ` + <b>${d.luft_plaetze}</b> Luft nach Reihen` : '')
+      + (d.freigelassen ? ` + <b>${d.freigelassen}</b> für fehlende Teile` : '')
+      + ` = <b>${noetig} Plätze</b>.<br>`
+      + `<b>${d.module_noetig} Halter</b> à ${d.je_modul}`
+      + (d.tuerme_noetig ? ` = <b>${d.tuerme_noetig} Türme</b> à ${d.ebenen_je_turm}` : '')
+      + (d.frei_pro_halter ? ` (${d.nutzbar_je_modul} belegt, ${d.frei_pro_halter} frei)` : '')
+      + ` — du hast ${d.module_vorhanden}.`
+      + (d.module_fehlen
+          ? `<br><span style="color:var(--alert)">${d.module_fehlen} noch drucken, rund ${Math.round(d.druckzeit_h)} h.</span>`
+            + `<br><span class="erklaerung">Der Plan geht trotzdem durch bis zum letzten Film — die noch nicht gedruckten Halter sind markiert.</span>`
+          : `<br><span style="color:var(--ok)">Reicht aus.</span>`);
+  }catch{ $('#sVorschau').textContent = 'Konnte nicht gerechnet werden.'; }
+};
+$('#sDrucken').onclick = () => window.open('/plan?' + planParams(), '_blank');
+
+$('#kontrolle').addEventListener('change', async e => {
+  const z = e.target.closest('.kzeile'); if(!z) return;
+  const p = new URLSearchParams({
+    verpackung: z.querySelector('.kver').value,
+    medium: z.querySelector('.kmed').value,
+  });
+  try{
+    const r = await fetch(`/api/release/${z.dataset.rid}/eigenschaften?${p}`, {method:'PATCH'});
+    const j = await r.json();
+    z.querySelector('.kt span').textContent = 'Zone ' + (j.zone || '—');
+    z.classList.add('gespeichert');
+    setTimeout(()=>z.classList.remove('gespeichert'), 1200);
+  }catch{ toast('Nicht gespeichert'); }
+});
+document.querySelector('.kfilter').addEventListener('click', e => {
+  const b = e.target.closest('[data-nur]'); if(!b) return;
+  document.querySelectorAll('.kfilter button').forEach(x=>x.classList.toggle('an', x===b));
+  kontrolle(b.dataset.nur);
+});
+
+$('#dubletten').addEventListener('click', async e => {
+  const k = e.target.closest('[data-behalten]');
+  if (k) {
+    await fetch(`/api/dubletten/${k.dataset.behalten}/behalten`, {method:'POST'});
+    toast('Als gewollt vermerkt'); dubletten(); return;
+  }
+  const b = e.target.closest('[data-weg]'); if(!b) return;
+  b.disabled = true; b.textContent = '…';
+  try{
+    await fetch(`/api/release/${b.dataset.weg}`, {method:'DELETE'});
+    toast('Doppelte Hülle entfernt');
+    dubletten(); suchen($('#q').value||''); uebersicht(); zaehler();
+  }catch{ toast('Fehlgeschlagen'); b.disabled=false; b.textContent='verwerfen'; }
+});
+
+$('#boxen').addEventListener('click', e => {
+  const r = e.target.closest('[data-korr-rid]');
+  if (r) korrigierenOeffnen(r.dataset.korrRid, r.dataset.titel);
+});
+
+$('#pruefen').addEventListener('click', e => {
+  const r = e.target.closest('[data-korr-rid]');
+  if (r) korrigierenOeffnen(r.dataset.korrRid, r.dataset.titel);
+});
+
+$('#liste').addEventListener('click', async e => {
+  const k = e.target.closest('[data-korr]');
+  if (k) { korrOeffnen(k.dataset.korr); return; }
+  const t = e.target.closest('[data-teilen]');
+  if (t) { teilenOeffnen(t.dataset.teilen); return; }
+  const b = e.target.closest('[data-ok]'); if(!b) return;
+  const row = b.closest('.reihe');
+  const titel = row?.querySelector('.t b')?.textContent?.trim() || 'Film';
+  b.disabled = true; b.textContent = '…';
+  try{
+    const r = await fetch(`/api/vorgang/${b.dataset.ok}/bestaetigen`,{method:'POST'});
+    const j = await r.json();
+    const ei = j.einraeum;
+    if (row && ei && ei.gefunden) {
+      // Einordnung fest in die Zeile schreiben, damit sie stehen bleibt.
+      const esc = s => (s||'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+      const ort = (ei.zone_name ? ei.zone_name+' · ' : '') + ei.ort;
+      const neben = (ei.vor||ei.nach) ? `zwischen „${esc(ei.vor||'—')}" und „${esc(ei.nach||'—')}"` : '';
+      const luecke = (ei.luecke_ort && ei.luecke_entfernung===0)
+        ? 'liegt auf einer freien Lücke — kein Verschieben'
+        : (ei.luecke_ort ? `wenig Aufwand: nächste Lücke ${esc(ei.luecke_ort)}`
+            + (ei.luecke_entfernung!=null?` (${ei.luecke_entfernung} entfernt)`:'') : '');
+      row.classList.add('eingeordnet');
+      row.innerHTML = `<span class="t"><b>${esc(titel)}</b>`
+        + `<span class="einord-ort">${esc(ort)}</span>`
+        + (neben?`<span class="einord-neben">${neben}</span>`:'')
+        + (luecke?`<span class="einord-luecke">${esc(luecke)}</span>`:'')
+        + `</span><span class="pill ok">✓ eingeordnet</span>`;
+    } else {
+      toast(j.wo ? `Steht in ${j.wo}` : 'Übernommen', 3200);
+      liste();
+    }
+    zaehler();
+    if (typeof uebersicht === 'function') { uebersicht(); suchen(S('#q').value||''); }
+  }catch(err){ toast('Fehlgeschlagen'); b.disabled=false; b.textContent='übernehmen'; }
+});
+
+/* ---------------- Tabs ---------------- */
+document.querySelector('.tabs').addEventListener('click', e => {
+  const t = e.target.closest('.tab'); if(!t) return;
+  document.querySelectorAll('.tab').forEach(x=>x.classList.toggle('on', x===t));
+  document.querySelectorAll('.seite').forEach(s=>s.classList.remove('on'));
+  document.getElementById('seite'+t.dataset.s).classList.add('on');
+  document.body.classList.toggle('erfassen', t.dataset.s === 'Erfassen');
+  if (t.dataset.s === 'Erfassen') kameraStarten(); else kameraStoppen();
+  if (t.dataset.s !== 'Erfassen' && typeof uebersicht === 'function') {
+    uebersicht(); suchen(S('#q').value||'');
+    if (t.dataset.s === 'Regal' && typeof luecken === 'function') luecken();
+    if (t.dataset.s === 'Regal' && typeof pruefliste === 'function') pruefliste();
+    if (t.dataset.s === 'Regal' && typeof boxVerdacht === 'function') boxVerdacht();
+    if (t.dataset.s === 'Regal' && typeof dubletten === 'function') dubletten();
+    if (t.dataset.s === 'Regal' && typeof jellyfinAbgleich === 'function') jellyfinAbgleich();
+    if (t.dataset.s === 'Regal' && typeof regalScanInit === 'function') regalScanInit();
+    if (t.dataset.s === 'Regal' && typeof einstellungenLaden === 'function') einstellungenLaden();
+    if (t.dataset.s === 'Suche' && typeof filmwand === 'function' && !S('#q').value) filmwand();
+    if (t.dataset.s === 'Wunsch' && typeof wunschliste === 'function') wunschliste();
+    if (t.dataset.s === 'Kontrolle' && typeof schnellpruefung === 'function') schnellpruefung();
+    if (t.dataset.s === 'Kontrolle' && typeof kontrolle === 'function') kontrolle('');
+    if (t.dataset.s === 'Sortieren' && typeof zonenTabelle === 'function') zonenTabelle();
+  }
+});
+
+/* ---------------- Start ---------------- */
+(async()=>{
+  try{ db=await openDb(); }catch(e){ hint('Speicher nicht verfügbar: '+e,'bad'); return; }
+  await holeStand(); if (typeof regalHomeLaden === "function") regalHomeLaden();
+  await zaehler(); await liste(); senden();
+  setInterval(()=>{ if(!document.hidden){ zaehler(); liste(); } },20000);
+  document.addEventListener('visibilitychange',()=>{
+    if (document.hidden) { kameraStoppen(); }
+    else { senden(); if (document.querySelector('.tab.on')?.dataset.s === 'Erfassen') kameraStarten(); }
+  });
+  window.addEventListener('online',senden);
+  window.addEventListener('pageshow',()=>senden());
+  if('serviceWorker' in navigator && SICHER) navigator.serviceWorker.register('/sw.js').catch(()=>{});
+  if (typeof suchInit === 'function') suchInit();
+})();
+</script>
+</body>
+</html>
