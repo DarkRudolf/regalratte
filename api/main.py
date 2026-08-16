@@ -3185,21 +3185,42 @@ def einraeum(release_id: str):
 # Mac mini pollt und liefert die Rueckentitel von oben nach unten zurueck.
 # --------------------------------------------------------------------------
 
-def _match_release(cur, zone_id, titel: str):
-    """Erkannten Rueckentitel einem Release aus DIESER Zone zuordnen.
-    Rueckgabe (release_id | None, score 0..1 | None). Normalisiert ueber
-    film.sortierschluessel, vergleicht per difflib -- kein pg_trgm noetig."""
+MATCH_SCHWELLE = 0.6
+
+
+def _match_kandidaten(cur, zone_id, titel: str):
+    """Erkannten Rueckentitel gegen die Sammlung DIESER Zone ranken.
+    Rueckgabe: [(release_id, score 0..1, feinwert)] absteigend, UNGEFILTERT --
+    die Schwelle setzt der Aufrufer (der Beinahe-Treffer ist als Diagnose
+    wertvoll). Der feinwert ist der Wert NUR auf dem Rohtitel und dient als
+    Stichentscheid, wenn zwei Releases denselben score erreichen.
+
+    Verglichen wird gegen ZWEI Schluessel je Kandidat:
+      * film.sortierschluessel -- wirft fuehrende Artikel weg. Fuers Einsortieren
+        ins Regal richtig, als Matching-Schluessel aber eine Falle: "The Suicide
+        Squad" und "Suicide Squad" werden dort beide zu "SUICIDE SQUAD".
+      * der rohe Titel (nur Grossschreibung + Akzente weg) -- genau der haelt
+        solche Paare auseinander.
+    Gewertet wird der hoehere der beiden Werte."""
     import difflib
+    import unicodedata
+
+    def _roh(s):
+        s = unicodedata.normalize("NFKD", (s or "").strip().upper())
+        return "".join(c for c in s if not unicodedata.combining(c))
+
     titel = (titel or "").strip()
     if not titel:
-        return None, None
+        return []
     cur.execute("SELECT film.sortierschluessel(%s) AS s", (titel,))
     row = cur.fetchone()
     ziel = ((row["s"] if row else "") or "").strip()
-    if not ziel:
-        return None, None
+    ziel_roh = _roh(titel)
+    if not ziel and not ziel_roh:
+        return []
     cur.execute(
-        """SELECT r.id AS rid, film.sortierschluessel(t.titel) AS norm
+        """SELECT r.id AS rid, film.sortierschluessel(t.titel) AS norm,
+                  t.titel AS roh
              FROM film.sammlung s
              JOIN film.release r ON r.id = s.release_id
              JOIN LATERAL (SELECT coalesce(
@@ -3208,23 +3229,42 @@ def _match_release(cur, zone_id, titel: str):
                          JOIN film.film fi ON fi.id=fa.film_id
                         WHERE d.release_id=r.id LIMIT 1), r.produkttitel) AS titel) t ON true
             WHERE s.nutzer_id=%s AND s.zone_id=%s""", (NUTZER, zone_id))
-    best_rid, best = None, 0.0
+
+    def _wert(a, b):
+        if not a or not b:
+            return 0.0
+        sc = difflib.SequenceMatcher(None, a, b).ratio()
+        if a == b:
+            return 1.0
+        if b.startswith(a) or a.startswith(b):
+            return max(sc, 0.9)
+        if a in b or b in a:
+            return max(sc, 0.8)
+        return sc
+
+    beste = {}
     for c in cur.fetchall():
-        norm = (c["norm"] or "").strip()
-        if not norm:
-            continue
-        sc = difflib.SequenceMatcher(None, ziel, norm).ratio()
-        if norm == ziel:
-            sc = 1.0
-        elif norm.startswith(ziel) or ziel.startswith(norm):
-            sc = max(sc, 0.9)
-        elif ziel in norm or norm in ziel:
-            sc = max(sc, 0.8)
-        if sc > best:
-            best, best_rid = sc, c["rid"]
-    if best >= 0.6:
-        return best_rid, round(best, 3)
-    return None, (round(best, 3) if best else None)
+        # Der Sortierschluessel allein kann zwei verschiedene Filme auf denselben
+        # Wert heben ("The Suicide Squad" / "Suicide Squad" -> beide 1.0). Darum
+        # wird der Rohtitel-Wert mitgefuehrt und entscheidet den Gleichstand.
+        fein = _wert(ziel_roh, _roh(c["roh"]))
+        sc = max(_wert(ziel, (c["norm"] or "").strip()), fein)
+        rid = str(c["rid"])
+        if (sc, fein) > beste.get(rid, (0.0, 0.0)):
+            beste[rid] = (sc, fein)
+    return sorted(((rid, round(sc, 3), round(fein, 3))
+                   for rid, (sc, fein) in beste.items()),
+                  key=lambda x: (-x[1], -x[2]))
+
+
+def _match_release(cur, zone_id, titel: str):
+    """Bester Einzeltreffer. Rueckgabe (release_id | None, score | None) --
+    ohne Treffer kommt der Beinahe-Wert zurueck, damit man im Nachhinein
+    sieht, wie knapp es war."""
+    kand = _match_kandidaten(cur, zone_id, titel)
+    if kand and kand[0][1] >= MATCH_SCHWELLE:
+        return kand[0][0], kand[0][1]
+    return None, (kand[0][1] if kand else None)
 
 
 def _halter_filter(ort: str, turm, ebene) -> bool:
@@ -3305,22 +3345,48 @@ def regalscan_antwort(sid: str, nutzlast: dict):
         if not s:
             raise HTTPException(404, "Scan unbekannt")
         cur.execute("DELETE FROM film.regal_scan_platz WHERE scan_id=%s", (sid,))
-        zugeordnet = 0
+
+        # 1) Je Fach die Kandidaten ranken, noch nichts festlegen.
+        zeilen = []
         for p in plaetze:
             fach = p.get("fach")
             titel = (p.get("titel") or "").strip()
             if fach is None:
                 continue
-            rid, score = None, None
-            if titel and titel.upper() not in ("LEER", "FREI", "-", "—"):
-                rid, score = _match_release(cur, s["zone_id"], titel)
-                if rid:
-                    zugeordnet += 1
+            kand = ([] if not titel or titel.upper() in ("LEER", "FREI", "-", "—")
+                    else _match_kandidaten(cur, s["zone_id"], titel))
+            zeilen.append({"fach": fach, "titel": titel, "kand": kand})
+
+        # 2) Zuordnen GIERIG nach Sicherheit, nicht nach Fachnummer -- und ein
+        #    Release darf im selben Halter nur EINMAL landen. Ohne das schnappt
+        #    ein unsicherer Rueckentitel den Treffer eines sicheren weg: "Top Gun"
+        #    ist Praefix von "Top Gun: Maverick" UND von "Top Gun - Sie fuerchten
+        #    weder Tod noch Teufel", beide 0.9, und es gewann schlicht die Zeile,
+        #    die Postgres zuerst lieferte. So bekommt erst der eindeutige Treffer
+        #    sein Fach, der mehrdeutige nimmt danach, was uebrig ist.
+        angebote = sorted(
+            ((z["fach"], rid, sc, fein) for z in zeilen for rid, sc, fein in z["kand"]
+             if sc >= MATCH_SCHWELLE),
+            key=lambda x: (-x[2], -x[3], x[0]))
+        fest, vergeben = {}, set()
+        for fach, rid, sc, _fein in angebote:
+            if fach in fest or rid in vergeben:
+                continue
+            fest[fach] = (rid, sc)
+            vergeben.add(rid)
+
+        zugeordnet = 0
+        for z in zeilen:
+            rid, score = fest.get(z["fach"], (None, None))
+            if rid:
+                zugeordnet += 1
+            elif z["kand"]:
+                score = z["kand"][0][1]   # Beinahe-Treffer als Diagnose behalten
             cur.execute(
                 """INSERT INTO film.regal_scan_platz
                        (scan_id, fach, titel_erkannt, release_id, score)
                    VALUES (%s,%s,%s,%s,%s)""",
-                (sid, fach, titel or None, rid, score))
+                (sid, z["fach"], z["titel"] or None, rid, score))
         cur.execute(
             "UPDATE film.regal_scan SET status='erkannt', erkannt_am=now(), antwort_roh=%s WHERE id=%s",
             (Json(nutzlast), sid))
