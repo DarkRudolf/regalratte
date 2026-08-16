@@ -5130,6 +5130,13 @@ def regal():
                         WHERE tn.nutzer_id=%s""", (NUTZER,))
         turmname = {(r["zone"], r["turm"]): r["name"] for r in cur.fetchall()}
 
+        # Hoechster WIRKLICH definierter Turm je Zone -- Grenze zwischen
+        # "steht so im Wohnzimmer" und "hat sich der Plan dazugedacht".
+        # Zonen ohne Halter (z. B. W2) haben keine Grenze und bleiben ungefiltert.
+        cur.execute("""SELECT zone_id::text AS zid, max(coalesce(turm, 1)) AS maxturm
+                         FROM film.halter GROUP BY zone_id""")
+        turm_max = {r["zid"]: r["maxturm"] for r in cur.fetchall()}
+
         zonen = []
         for zm in zmeta:
             zid = zm["zid"]
@@ -5248,10 +5255,28 @@ def regal():
                     else:
                         _put(lt, le, _slot_film(e, lf))
 
+            # Der Plan kennt die Scans nicht und legt sich fuer seine eigene
+            # Packung notfalls zusaetzliche Tuerme zurecht. Sind die am Ende
+            # KOMPLETT leer und liegen hinter dem letzten wirklich definierten
+            # Turm, sind es reine Vorschlaege -- die gehoeren nicht ins Regal,
+            # sonst stehen da Geister-Tuerme, die es nicht gibt. Ein
+            # vorgeschlagener Turm MIT Inhalt bleibt sichtbar: der zeigt an,
+            # dass die Sammlung nicht mehr ins Regal passt.
+            # "Leer" heisst: keine einzige Huelle. Reine Platzhalter (Reihen-
+            # luecken, Block-Marker) zaehlen NICHT als Inhalt -- ein einzelner
+            # herausgeschobener Lueckenmarker darf keinen ganzen Geister-Turm
+            # am Leben halten.
+            def _leer(t):
+                return not any(s.get("titel") or s.get("release_id")
+                               for ek in belegt[t] for s in belegt[t][ek])
+
+            grenze = turm_max.get(zid)
+            sichtbar = [t for t in sorted(order)
+                        if grenze is None or t <= grenze or not _leer(t)]
             tlist = [{"turm": t, "name": turmname.get((zm["code"], t)),
                       "ebenen": [
                         {"ebene": ek, "faecher": sorted(belegt[t][ek], key=lambda s: s["fach"])}
-                        for ek in sorted(belegt[t])]} for t in sorted(order)]
+                        for ek in sorted(belegt[t])]} for t in sichtbar]
             zonen.append({"code": zm["code"], "name": zm["name"],
                           "standort": zm["standort"], "tuerme": tlist})
     return {"zonen": zonen}
