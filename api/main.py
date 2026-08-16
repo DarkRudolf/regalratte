@@ -3218,9 +3218,14 @@ def _match_kandidaten(cur, zone_id, titel: str):
     ziel_roh = _roh(titel)
     if not ziel and not ziel_roh:
         return []
+    # Auf dem Ruecken steht bei einer Box der BOXTITEL, nicht der erste
+    # enthaltene Film. Darum werden beide Namen als Kandidat gefuehrt --
+    # sonst muss sich "Transformers Trilogie" gegen "Transformers" messen.
     cur.execute(
-        """SELECT r.id AS rid, film.sortierschluessel(t.titel) AS norm,
-                  t.titel AS roh
+        """SELECT r.id AS rid,
+                  film.sortierschluessel(t.titel) AS norm, t.titel AS roh,
+                  film.sortierschluessel(r.produkttitel) AS norm_p,
+                  r.produkttitel AS roh_p
              FROM film.sammlung s
              JOIN film.release r ON r.id = s.release_id
              JOIN LATERAL (SELECT coalesce(
@@ -3247,8 +3252,10 @@ def _match_kandidaten(cur, zone_id, titel: str):
         # Der Sortierschluessel allein kann zwei verschiedene Filme auf denselben
         # Wert heben ("The Suicide Squad" / "Suicide Squad" -> beide 1.0). Darum
         # wird der Rohtitel-Wert mitgefuehrt und entscheidet den Gleichstand.
-        fein = _wert(ziel_roh, _roh(c["roh"]))
-        sc = max(_wert(ziel, (c["norm"] or "").strip()), fein)
+        fein = max(_wert(ziel_roh, _roh(c["roh"])),
+                   _wert(ziel_roh, _roh(c["roh_p"])))
+        sc = max(_wert(ziel, (c["norm"] or "").strip()),
+                 _wert(ziel, (c["norm_p"] or "").strip()), fein)
         rid = str(c["rid"])
         if (sc, fein) > beste.get(rid, (0.0, 0.0)):
             beste[rid] = (sc, fein)
