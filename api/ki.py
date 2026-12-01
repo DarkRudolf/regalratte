@@ -9,13 +9,18 @@ Nur Standardbibliothek (urllib), damit das Modul ohne Extra-Abhaengigkeiten in
 den api-Container passt. Der Container laeuft mit network_mode: host und kommt
 darum direkt ins Internet.
 
-cfg ist ein dict, so wie es aus den Einstellungen kommt:
+cfg ist ein dict, so wie es aus den Einstellungen kommt (siehe cfg_fuer):
     {
-      "anbieter":  "anthropic" | "openai" | "google" | "ollama" | "mac-cli",
+      "zweck":     "cover" | "regal",
+      "anbieter":  "anthropic" | "openai" | "google" | "ollama" | "mlx" | "mac-cli" | "keine",
       "modell":    "" (leer = sinnvoller Standard je Anbieter),
-      "key":       "sk-..." (bei mac-cli/ollama egal),
+      "key":       "sk-..." (bei mac-cli/ollama egal, bei mlx optional),
       "ollama_url":"http://127.0.0.1:11434",
+      "mlx_url":   "http://<mac>:8765",
     }
+
+Jede KI-Aufgabe hat ihre EIGENE Einstellung (KI_ZWECKE) -- keine Black-Box:
+welches Modell wofuer laeuft, steht im Einstellungs-Menue.
 """
 from __future__ import annotations
 
@@ -27,11 +32,15 @@ import urllib.request
 from pathlib import Path
 
 # Sinnvolle Standard-Modelle, wenn in den Einstellungen keins gesetzt ist.
+# Lokale Standards gemessen an 100 echten Huellenfotos (Dez. 2026, Mac mini M4,
+# 16 GB): Qwen3-VL-8B 86 % richtige Filme, Gemma 3 12B 73 %, Qwen2.5-VL-7B 52 %.
+# Details: docs/bilderkennung.md.
 STANDARD_MODELL = {
     "anthropic": "claude-sonnet-4-5",
     "openai": "gpt-4o",
     "google": "gemini-2.0-flash",
-    "ollama": "qwen2.5vl",
+    "ollama": "qwen3-vl:8b",
+    "mlx": "mlx-community/Qwen3-VL-8B-Instruct-4bit",
 }
 
 ANBIETER = [
@@ -41,7 +50,45 @@ ANBIETER = [
     ("openai", "OpenAI API (GPT)"),
     ("google", "Google Gemini API"),
     ("ollama", "Ollama (lokal, kostenlos)"),
+    ("mlx", "MLX-Server auf einem Mac (lokal, kostenlos)"),
 ]
+
+# Aufgabe -> (Einstellung Anbieter, Einstellung Modell, Beschreibung).
+# Leerer Regal-Anbieter heisst: wie beim Cover.
+KI_ZWECKE = {
+    "cover": ("ki_anbieter", "ki_modell", "Huelle erkennen (Cover-Fotos)"),
+    "regal": ("ki_anbieter_regal", "ki_modell_regal", "Regalbrett lesen (Ruecken-Foto)"),
+}
+
+_KEY_FELD = {"anthropic": "ki_key_anthropic", "openai": "ki_key_openai",
+             "google": "ki_key_google", "mlx": "ki_key_mlx"}
+
+
+def cfg_fuer(zweck: str, einstellung) -> dict:
+    """Provider-Konfiguration fuer eine Aufgabe bauen.
+
+    einstellung(schluessel) -> Wert oder None (DB, sonst .env, sonst Default).
+    Eine Aufgabe ohne eigenen Anbieter erbt Anbieter UND Modell vom Cover."""
+    if zweck not in KI_ZWECKE:
+        raise ValueError(f"unbekannter KI-Zweck: {zweck!r}")
+    a_feld, m_feld, _ = KI_ZWECKE[zweck]
+    anbieter = (einstellung(a_feld) or "").strip()
+    modell = (einstellung(m_feld) or "").strip()
+    if not anbieter and zweck != "cover":
+        # "wie Huelle": Anbieter erben; ein eigenes Modell fuer diese Aufgabe gilt trotzdem.
+        a_feld, m_feld, _ = KI_ZWECKE["cover"]
+        anbieter = (einstellung(a_feld) or "").strip()
+        modell = modell or (einstellung(m_feld) or "").strip()
+    anbieter = anbieter or "mac-cli"
+    key_feld = _KEY_FELD.get(anbieter)
+    return {
+        "zweck": zweck,
+        "anbieter": anbieter,
+        "modell": modell,
+        "key": (einstellung(key_feld) or "") if key_feld else "",
+        "ollama_url": einstellung("ollama_url") or "http://127.0.0.1:11434",
+        "mlx_url": einstellung("mlx_url") or "http://127.0.0.1:8765",
+    }
 
 
 class KiFehler(RuntimeError):
@@ -132,6 +179,27 @@ def _ollama(bilder: list[bytes], prompt: str, cfg: dict) -> str:
     return (antw.get("message", {}).get("content") or "").strip()
 
 
+def _mlx(bilder: list[bytes], prompt: str, cfg: dict) -> str:
+    """MLX-Server auf einem Apple-Silicon-Mac (`python -m mlx_vlm.server`),
+    OpenAI-kompatible Schnittstelle. Das Modell laedt der Server beim ersten
+    Aufruf selbst; ein optionaler Schluessel schuetzt den Port im LAN."""
+    basis = (cfg.get("mlx_url") or "http://127.0.0.1:8765").rstrip("/")
+    inhalt = [{"type": "text", "text": prompt}]
+    inhalt += [{"type": "image_url", "image_url": {"url": f"data:image/jpeg;base64,{b}"}}
+               for b in _b64(bilder)]
+    header = {"Content-Type": "application/json"}
+    key = (cfg.get("key") or "").strip()
+    if key:
+        header["Authorization"] = f"Bearer {key}"
+    antw = _post(
+        f"{basis}/v1/chat/completions",
+        {"model": _modell(cfg), "max_tokens": 1024, "temperature": 0,
+         "messages": [{"role": "user", "content": inhalt}]},
+        header, timeout=600)   # erster Aufruf laedt das Modell (~6 GB)
+    wahl = (antw.get("choices") or [{}])[0]
+    return (wahl.get("message", {}).get("content") or "").strip()
+
+
 def _mac_cli(bilder: list[bytes], prompt: str, cfg: dict) -> str:
     """Claude Code CLI auf einem Mac. Funktioniert nur dort, wo das Binary liegt
     und ein angemeldeter Benutzerkontext existiert -- im Container nicht."""
@@ -160,6 +228,7 @@ _ANBIETER = {
     "openai": _openai,
     "google": _google,
     "ollama": _ollama,
+    "mlx": _mlx,
     "mac-cli": _mac_cli,
 }
 
@@ -169,6 +238,9 @@ def vision(bilder: list[bytes], prompt: str, cfg: dict) -> str:
 
     bilder: rohe JPEG-Bytes. cfg: siehe Modulkopf.
     """
+    if cfg.get("zweck") not in KI_ZWECKE:
+        # Keine Black-Box: jeder KI-Aufruf nennt seine Aufgabe und damit seine Einstellung.
+        raise KiFehler(f"KI-Aufruf ohne bekannten Zweck ({cfg.get('zweck')!r}) -- cfg_fuer() benutzen.")
     anbieter = (cfg.get("anbieter") or "mac-cli").strip()
     fn = _ANBIETER.get(anbieter)
     if not fn:
@@ -179,16 +251,23 @@ def vision(bilder: list[bytes], prompt: str, cfg: dict) -> str:
 
 
 def test_verbindung(cfg: dict) -> dict:
-    """Kleiner Rauchtest fuer die Einstellungen: 1x1-Pixel-JPEG + Mini-Prompt.
+    """Kleiner Rauchtest fuer die Einstellungen: 16x16-JPEG + Mini-Prompt.
     Gibt {ok, modell, antwort} oder {ok:False, fehler} zurueck."""
-    # kleinstes gueltiges JPEG (1x1 Pixel), damit der Test kein Bild-Problem
-    # mit einem echten Modell-Fehler verwechselt.
+    # 16x16 weisses JPEG (vollstaendig, mit Huffman-Tabellen). Das alte 1x1-Stueck war
+    # unvollstaendig; Pillow im MLX-Server lehnte es mit 'broken data stream' ab.
     winzig = base64.b64decode(
-        "/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAgGBgcGBQgHBwcJCQgKDBQNDAsLDBkSEw8U"
-        "HRofHh0aHBwgJC4nICIsIxwcKDcpLDAxNDQ0Hyc5PTgyPC4zNDL/wAALCAABAAEBAREA"
-        "/8QAFAABAAAAAAAAAAAAAAAAAAAAAP/EABQQAQAAAAAAAAAAAAAAAAAAAAD/xAAUAQEA"
-        "AAAAAAAAAAAAAAAAAAAA/8QAFBEBAAAAAAAAAAAAAAAAAAAAAP/aAAwDAQACEQMRAD8A"
-        "fwD/2Q==")
+        "/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDABALDA4MChAODQ4SERATGCgaGBYWGDEjJR0oOjM9"
+        "PDkzODdASFxOQERXRTc4UG1RV19iZ2hnPk1xeXBkeFxlZ2P/2wBDARESEhgVGC8aGi9jQjhC"
+        "Y2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2P/wAAR"
+        "CAAQABADASIAAhEBAxEB/8QAHwAAAQUBAQEBAQEAAAAAAAAAAAECAwQFBgcICQoL/8QAtRAA"
+        "AgEDAwIEAwUFBAQAAAF9AQIDAAQRBRIhMUEGE1FhByJxFDKBkaEII0KxwRVS0fAkM2JyggkK"
+        "FhcYGRolJicoKSo0NTY3ODk6Q0RFRkdISUpTVFVWV1hZWmNkZWZnaGlqc3R1dnd4eXqDhIWG"
+        "h4iJipKTlJWWl5iZmqKjpKWmp6ipqrKztLW2t7i5usLDxMXGx8jJytLT1NXW19jZ2uHi4+Tl"
+        "5ufo6erx8vP09fb3+Pn6/8QAHwEAAwEBAQEBAQEBAQAAAAAAAAECAwQFBgcICQoL/8QAtREA"
+        "AgECBAQDBAcFBAQAAQJ3AAECAxEEBSExBhJBUQdhcRMiMoEIFEKRobHBCSMzUvAVYnLRChYk"
+        "NOEl8RcYGRomJygpKjU2Nzg5OkNERUZHSElKU1RVVldYWVpjZGVmZ2hpanN0dXZ3eHl6goOE"
+        "hYaHiImKkpOUlZaXmJmaoqOkpaanqKmqsrO0tba3uLm6wsPExcbHyMnK0tPU1dbX2Nna4uPk"
+        "5ebn6Onq8vP09fb3+Pn6/9oADAMBAAIRAxEAPwD0CiiigD//2Q==")
     try:
         antw = vision([winzig], "Antworte mit dem einzelnen Wort: OK", cfg)
         return {"ok": True, "modell": _modell(cfg), "antwort": antw[:200]}

@@ -1753,14 +1753,21 @@ async function einstellungenLaden(){
   const txt=(k,label,ph)=>`<label>${label}<input type="text" data-es="${k}" value="${esc(''+val(k))}" placeholder="${esc(ph||'')}"></label>`;
   const area=(k,label,ph)=>`<label>${label}<textarea data-es="${k}" rows="3" placeholder="${esc(ph||'')}">${esc(''+val(k))}</textarea></label>`;
   const sel=(k,label,opts)=>`<label>${label}<select data-es="${k}">${opts.map(([v,t])=>`<option value="${v}"${val(k)===v?' selected':''}>${t}</option>`).join('')}</select></label>`;
+  const anb=[['keine','Keine KI (nur OCR + Textabgleich)'],['mac-cli','Mac-CLI (Claude-Abo auf dem Mac)'],['mlx','MLX-Server auf einem Mac (lokal)'],['ollama','Ollama (lokal)'],['anthropic','Anthropic (Claude)'],['openai','OpenAI (GPT)'],['google','Google (Gemini)']];
   ziel.innerHTML=`
     <div class="es-gruppe"><h3>KI / Erkennung</h3>
-      ${sel('ki_anbieter','Anbieter',[['keine','Keine KI (nur OCR + Textabgleich)'],['mac-cli','Mac-CLI (mein Setup)'],['anthropic','Anthropic (Claude)'],['openai','OpenAI (GPT)'],['google','Google (Gemini)'],['ollama','Ollama (lokal)']])}
-      ${txt('ki_modell','Modell','z. B. claude-sonnet-4-6, gpt-4o, gemini-2.0-flash, qwen2.5-vl')}
+      ${sel('ki_anbieter','Hülle erkennen – Anbieter',anb)}
+      ${txt('ki_modell','Hülle erkennen – Modell','leer = Standard, z. B. qwen3-vl:8b, mlx-community/Qwen3-VL-8B-Instruct-4bit')}
+      ${sel('ki_anbieter_regal','Regalbrett lesen – Anbieter',[['','wie „Hülle erkennen“'],...anb])}
+      ${txt('ki_modell_regal','Regalbrett lesen – Modell','leer = Standard des Anbieters')}
+      <div id="esUebersicht" class="klein" style="margin:6px 0 10px"></div>
       ${sec('ki_key_anthropic','API-Key Anthropic')}
       ${sec('ki_key_openai','API-Key OpenAI')}
       ${sec('ki_key_google','API-Key Google')}
       ${txt('ollama_url','Ollama-URL','http://127.0.0.1:11434')}
+      ${txt('mlx_url','MLX-Server-URL (Mac)','http://<mac>:8765')}
+      ${sec('ki_key_mlx','MLX-Server-Schlüssel (optional)')}
+      <div class="klein" style="margin:2px 0 8px">Empfehlung lokal bei 16 GB RAM: Qwen3-VL 8B – als MLX auf einem Apple-Silicon-Mac oder als Ollama <code>qwen3-vl:8b</code>.</div>
       ${sel('ocr_weg','OCR-Weg',[['tesseract','Tesseract (lokal, im Container)'],['ki','KI-Vision (kostet pro Bild)']])}
       <button id="esTest" class="neben" style="margin-top:8px">KI-Verbindung testen</button>
       <div id="esTestErg" class="klein" style="margin-top:6px"></div>
@@ -1783,6 +1790,16 @@ async function einstellungenLaden(){
       <a href="/doku.html" target="_blank" rel="noopener" style="display:inline-block;margin-top:6px;color:var(--amber);font-weight:600;font-size:13px">Anleitung &amp; Überblick öffnen →</a>
     </div>
     <button id="esSave" class="haupt" style="width:100%;margin-top:12px">Speichern</button>`;
+  kiUebersicht();
+}
+async function kiUebersicht(){
+  const ziel=S('#esUebersicht'); if(!ziel) return;
+  try{
+    const u=await (await fetch('/api/ki_uebersicht')).json();
+    const esc=s=>(''+(s||'')).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+    ziel.innerHTML='<b>Welche KI macht was</b><br>'+u.map(z=>`${esc(z.aufgabe)}: <b>${esc(z.anbieter)}</b>`
+      +(z.modell?` · ${esc(z.modell)}${z.standard?' <span style="opacity:.7">(Standard)</span>':''}`:'')).join('<br>');
+  }catch{ ziel.textContent=''; }
 }
 document.addEventListener('click', async e=>{
   if(e.target.id==='esTest'){
@@ -1791,9 +1808,11 @@ document.addEventListener('click', async e=>{
     if(erg) erg.textContent='Sende Testbild an das Modell …';
     try{
       const r=await (await fetch('/api/ki_test',{method:'POST'})).json();
-      if(erg) erg.innerHTML = r.ok
-        ? `<span style="color:#7bd88f">✓ ${r.anbieter} erreichbar (Modell ${r.modell||'Standard'}) — Antwort: „${(r.antwort||'').slice(0,60)}"</span>`
-        : `<span style="color:#e88">✕ ${r.fehler||'fehlgeschlagen'}</span>`;
+      const esc=s=>(''+(s||'')).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+      const zeile=t=>t.ok
+        ? `<span style="color:#7bd88f">✓ ${esc(t.zweck||'')} · ${esc(t.anbieter)} erreichbar (Modell ${esc(t.modell||'Standard')}) — Antwort: „${esc((t.antwort||'').slice(0,60))}"</span>`
+        : `<span style="color:#e88">✕ ${esc(t.zweck||'')} · ${esc(t.anbieter||'')}: ${esc(t.fehler||'fehlgeschlagen')}</span>`;
+      if(erg) erg.innerHTML = (r.tests&&r.tests.length) ? r.tests.map(zeile).join('<br>') : zeile(r);
     }catch(err){ if(erg) erg.innerHTML=`<span style="color:#e88">✕ ${err.message}</span>`; }
     finally{ e.target.disabled=false; e.target.textContent=alt; }
     return;

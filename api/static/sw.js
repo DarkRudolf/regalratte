@@ -1,5 +1,5 @@
 // Minimaler Service Worker: nur die Huelle cachen (network-first).
-const CACHE = 'fs-v57';
+const CACHE = 'fs-v58';
 const SHELL = ['/', '/suche.js', '/manifest.webmanifest'];
 const DIREKT = ['/api', '/fotos', '/wer', '/gesund', '/cert.crt'];
 

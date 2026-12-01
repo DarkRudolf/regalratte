@@ -27,11 +27,42 @@ Du hinterlegst einen Anbieter und Schlüssel:
 | Anthropic (Claude) | API-Key | pro Bild |
 | OpenAI (GPT) | API-Key | pro Bild |
 | Google (Gemini) | API-Key | pro Bild |
-| Ollama (lokal) | nur die URL zu deinem Ollama, ein vision-fähiges Modell (z. B. `qwen2.5vl`) | kostenlos |
+| Ollama (lokal) | nur die URL zu deinem Ollama, ein vision-fähiges Modell (Standard `qwen3-vl:8b`) | kostenlos |
+| MLX-Server (lokal, Mac) | einen Apple-Silicon-Mac mit `mlx-vlm`, dessen URL (Standard-Modell `mlx-community/Qwen3-VL-8B-Instruct-4bit`) | kostenlos |
 
 Der Container macht die Bilderkennung dann selbst — **kein Mac, keine Fremd-Hardware.** Der Knopf **"KI-Verbindung testen"** schickt ein Testbild und meldet zurück, ob alles passt.
 
 Technisch: `api/ki.py` kapselt alle Anbieter hinter einem Aufruf `vision(bilder, prompt, cfg)`. Ein Scheduler-Thread im Container zieht offene Fälle (Cover + Regalbretter) und lässt die konfigurierte KI drüberschauen. OCR macht weiterhin Tesseract; die KI verfeinert.
+
+### Welches lokale Modell? (gemessen)
+
+Test im Dezember 2026 mit **100 echten, bestätigten Hüllenfotos** (Vorder- + Rückseite, Amaray, Steelbook, Mediabook), Mac mini M4 mit 16 GB, MLX 4-bit. „Richtiger Film“ heißt: Die Antwort des Modells führt über die TMDB-Suche zum richtigen Film.
+
+| Modell | richtiger Film | Titel richtig gelesen | Zeit/Hülle | Speicher |
+|---|---|---|---|---|
+| **Qwen3-VL 8B** | **86 %** | 92 % | 13 s | 6,8 GB |
+| Gemma 3 12B (QAT) | 73 % | 78 % | 10 s | 8,4 GB |
+| Qwen2.5-VL 7B | 52 % | 92 % | 17 s | 6,6 GB |
+| *Claude (Cloud, Vergleich)* | – | ~97 % | – | – |
+
+Regalratte verkleinert die Fotos vor dem Senden (Hülle 1600 px, Regalbrett 2048 px, `api/bild.py`). Ein Regalbrett in voller Handy-Auflösung brauchte mit Qwen3-VL über 200 s, verkleinert 34 s – bei gleichem Ergebnis (2 Bretter, 16/16 Fächer richtig).
+
+**Empfehlung bei 16 GB RAM: Qwen3-VL 8B.** Gemma 3 „übersetzt“ gern selbst Titel („Jungle Cruise“ → „Dschungel-Cruising“), Qwen2.5-VL liest die Titel gut, nennt aber oft falsche Jahre. Die Zahlen wurden mit MLX gemessen; Ollama nutzt dasselbe Modell (andere Quantisierung), die Ergebnisse sollten ähnlich sein, sind aber nicht nachgemessen.
+
+### MLX-Server auf dem Mac einrichten
+
+Der Container läuft unter Linux und kann MLX nicht selbst ausführen. Stattdessen läuft auf einem Apple-Silicon-Mac der Server von `mlx-vlm`, Regalratte spricht ihn über das LAN an (OpenAI-kompatible Schnittstelle).
+
+```bash
+# einmalig: eigene Python-Umgebung mit mlx-vlm
+uv venv --python 3.12 ~/mlx-server/.venv
+uv pip install --python ~/mlx-server/.venv/bin/python mlx-vlm
+
+# starten (lädt das Modell beim ersten Aufruf, ~6 GB)
+~/mlx-server/.venv/bin/python -m mlx_vlm.server --host 0.0.0.0 --port 8765 --api-key <eigener-schlüssel>
+```
+
+Dann im Einstellungs-Menü: Anbieter **MLX-Server auf einem Mac**, URL `http://<mac>:8765`, Schlüssel wie oben. Das Modell bleibt nach dem ersten Aufruf im Speicher; `POST /unload` gibt ihn wieder frei — praktisch per Zeitplan, wenn der Mac nebenher anderes tut. Am besten als LaunchAgent starten, damit der Server nach einem Neustart wieder da ist.
 
 ## Weg 3 — Mac + Apple Vision + Claude-CLI ("für Nerds")
 
@@ -47,7 +78,7 @@ Wer einen Mac und ein Claude-**Abo** hat, kann die Erkennung ohne einen einzigen
 **Fallstricke:**
 
 - Claude-CLI mit Abo funktioniert nur im **angemeldeten GUI-Benutzerkontext** (Zugangsdaten im Schlüsselbund). Über eine reine SSH-Session ohne Login scheitert es. Darum als **LaunchAgent** (nicht LaunchDaemon) laufen lassen.
-- **Nur ein Prozess** darf eine Warteschlange gleichzeitig abarbeiten.
+- **Nur ein Prozess** darf eine Warteschlange gleichzeitig abarbeiten. Regalratte sorgt selbst dafür: Die Worker-Endpunkte liefern nur Arbeit, solange die jeweilige Aufgabe auf *Mac-CLI* steht. Stellst du um, übernimmt der Container, und der Mac-Worker läuft leer.
 - Der Mac muss den Container erreichen (gleiches LAN oder Tunnel), Umgebung `FS_API=http://<host>:5444`.
 
 Setup-Skizze:

@@ -10,7 +10,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
 COPY requirements.txt .
 RUN pip install --no-cache-dir -r requirements.txt
 
-COPY main.py parser.py tmdb.py preis.py aktionen.py rip.py ki.py ean.py ./
+COPY *.py ./
 COPY static ./static
 
 EXPOSE 5444

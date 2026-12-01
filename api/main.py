@@ -699,28 +699,33 @@ def _regal_lesen(text: str):
     return plaetze
 
 
-def _vision_bytes(rels, n: int = 2):
-    """Foto-Bytes vom Volume lesen (Pfad bleibt in FOTO_PFAD eingesperrt)."""
+def _vision_bytes(rels, n: int = 2, zweck: str = "cover"):
+    """Foto-Bytes vom Volume lesen (Pfad bleibt in FOTO_PFAD eingesperrt) und fuer das
+    Bildmodell verkleinern (bild.MAX_KANTE je Aufgabe)."""
+    import bild
     out = []
     for rel in (rels or [])[:n]:
         if not rel:
             continue
         p = (FOTO_PFAD / rel).resolve()
         if str(p).startswith(str(FOTO_PFAD.resolve())) and p.exists():
-            out.append(p.read_bytes())
+            out.append(bild.verkleinern(p.read_bytes(), bild.MAX_KANTE[zweck]))
     return out
 
 
 def _vision_einen(cfg) -> bool:
     """Ein Cover-Fall ueber die konfigurierte KI. True, wenn etwas dran war."""
     import ki
-    a = vision_arbeit()
+    a = _vision_arbeit()
     rid = a.get("release")
     if not rid:
         return False
     bilder = _vision_bytes(a.get("fotos") or ([a.get("foto")] if a.get("foto") else []))
     if not bilder:
-        return False
+        # Fotos fehlen auf dem Volume -> als versucht vermerken, sonst steht dieser
+        # Fall fuer immer vorn in der Warteschlange und blockiert alle anderen.
+        vision_antwort(rid, {"titel": "", "jahr": None, "filme": []})
+        return True
     with pool.connection() as con, con.cursor() as cur:
         prompt = _setting(cur, "prompt_cover") or PROMPT_COVER_DEFAULT
     antwort = ki.vision(bilder, prompt, cfg)   # KiFehler faellt nach oben durch
@@ -739,11 +744,11 @@ def _vision_einen(cfg) -> bool:
 def _regalscan_einen(cfg) -> bool:
     """Ein Regalbrett-Scan ueber die konfigurierte KI."""
     import ki
-    a = regalscan_arbeit()
+    a = _regalscan_arbeit()
     sid = a.get("scan")
     if not sid or not a.get("foto"):
         return False
-    bilder = _vision_bytes([a["foto"]], n=1)
+    bilder = _vision_bytes([a["foto"]], n=1, zweck="regal")
     if not bilder:
         return False
     with pool.connection() as con, con.cursor() as cur:
@@ -753,7 +758,11 @@ def _regalscan_einen(cfg) -> bool:
     antwort = ki.vision(bilder, prompt, cfg)   # KiFehler faellt nach oben durch
     plaetze = _regal_lesen(antwort)
     if not plaetze:
-        return False
+        # Unlesbare Antwort: Scan abschliessen (0 Faecher), sonst geht dasselbe Foto
+        # alle paar Sekunden erneut an das Modell. Neu fotografieren startet neu.
+        regalscan_antwort(sid, {"plaetze": []})
+        print(f"[vision] Regalscan {sid[:8]}: Antwort unlesbar, abgeschlossen", flush=True)
+        return True
     erg = regalscan_antwort(sid, {"plaetze": plaetze})
     print(f"[vision] Regalscan {sid[:8]}: {len(plaetze)} Faecher -> "
           f"{erg.get('zugeordnet')} zugeordnet", flush=True)
@@ -761,26 +770,39 @@ def _regalscan_einen(cfg) -> bool:
 
 
 def _vision_scheduler():
-    """Bilderkennung im Container. Idle beim Mac-CLI-Setup (dann macht es der
-    Mac-Worker) und bei 'keine' (dann nur OCR+Textabgleich). Regalscan zuerst --
-    da wartet jemand vor dem Regal."""
+    """Bilderkennung im Container, je Aufgabe (Regalbrett, Huelle) mit eigener
+    Einstellung. Steht eine Aufgabe auf 'mac-cli' oder 'keine', macht der Container
+    sie nicht. Regalscan zuerst -- da wartet jemand vor dem Regal. Faellt eine Aufgabe
+    aus (Netz, Schluessel, Mac schlaeft), pausiert NUR sie; die andere laeuft weiter."""
+    extern = ("mac-cli", "keine")
+    pause_bis = {"regal": 0.0, "cover": 0.0}
     leerlauf = 0
     while True:
         try:
             with pool.connection() as con, con.cursor() as cur:
-                cfg = _ki_cfg(cur)
-            if cfg["anbieter"] in ("mac-cli", "keine"):
-                time.sleep(30)          # Mac-Worker bzw. reiner OCR-Weg zustaendig
+                cfgs = {"regal": _ki_cfg(cur, "regal"), "cover": _ki_cfg(cur, "cover")}
+        except Exception as e:
+            print(f"[vision] Einstellungen nicht ladbar: {type(e).__name__}: {e}", flush=True)
+            time.sleep(60)
+            continue
+        getan = False
+        for zweck, schritt in (("regal", _regalscan_einen), ("cover", _vision_einen)):
+            cfg = cfgs[zweck]
+            if cfg["anbieter"] in extern or time.time() < pause_bis[zweck]:
                 continue
-            if _regalscan_einen(cfg) or _vision_einen(cfg):
-                leerlauf = 0
-                time.sleep(3)           # kurz durchatmen zwischen Faellen
-                continue
+            try:
+                if schritt(cfg):
+                    getan = True
+                    break               # nach jedem Fall neu priorisieren (Regal zuerst)
+            except Exception as e:      # inkl. ki.KiFehler (Netz/Auth/Modell)
+                print(f"[vision] {zweck}: {type(e).__name__}: {e}", flush=True)
+                pause_bis[zweck] = time.time() + 120   # kein Hammern eines kaputten Providers
+        if getan:
+            leerlauf = 0
+            time.sleep(3)
+        else:
             leerlauf += 1
             time.sleep(min(15 * max(leerlauf, 1), 120))
-        except Exception as e:          # inkl. ki.KiFehler (Netz/Auth/Modell)
-            print(f"[vision] Fehler: {type(e).__name__}: {e}", flush=True)
-            time.sleep(60)              # Backoff, kein Hammern eines kaputten Providers
 
 
 # --- OCR im Container (Tesseract) --------------------------------------------
@@ -879,7 +901,7 @@ def _ocr_einen() -> bool:
     Zusaetzlich Barcode-Erkennung: liest ein zbar-EAN einen exakten Titel, schlaegt
     er die (auf Covern oft schwache) OCR-Erkennung."""
     import ean as ean_modul
-    a = arbeit()
+    a = _arbeit()
     vid = a.get("vorgang")
     if not vid:
         return False
@@ -931,7 +953,7 @@ def _ocr_scheduler():
     while True:
         try:
             with pool.connection() as con, con.cursor() as cur:
-                anbieter = _setting(cur, "ki_anbieter") or "mac-cli"
+                anbieter = _ki_cfg(cur, "cover")["anbieter"]
             if anbieter == "mac-cli":
                 time.sleep(30)
                 continue
@@ -1238,6 +1260,13 @@ def foto_ausliefern(pfad: str):
 
 @app.get("/api/arbeit")
 def arbeit():
+    """Fuer den Mac-Worker -- nur, wenn diese Aufgabe auf 'mac-cli' steht."""
+    if not _mac_worker_zustaendig("cover"):
+        return {"vorgang": None}
+    return _arbeit()
+
+
+def _arbeit():
     """Naechster Vorgang, der noch keine Auswertung hat. Fuer den OCR-Worker."""
     with pool.connection() as con, con.cursor() as cur:
         cur.execute(
@@ -2375,6 +2404,13 @@ def pruefen(limit: int = 60):
 
 @app.get("/api/vision_arbeit")
 def vision_arbeit():
+    """Fuer den Mac-Worker -- nur, wenn diese Aufgabe auf 'mac-cli' steht."""
+    if not _mac_worker_zustaendig("cover"):
+        return {"release": None}
+    return _vision_arbeit()
+
+
+def _vision_arbeit():
     """
     Naechster Fall fuers Bild-Modell.
 
@@ -3306,6 +3342,13 @@ async def regalscan_anlegen(zone: str = Form(...), turm: int | None = Form(None)
 
 @app.get("/api/regalscan_arbeit")
 def regalscan_arbeit():
+    """Fuer den Mac-Worker -- nur, wenn diese Aufgabe auf 'mac-cli' steht."""
+    if not _mac_worker_zustaendig("regal"):
+        return {"scan": None}
+    return _regalscan_arbeit()
+
+
+def _regalscan_arbeit():
     """Naechster offener Regal-Scan fuers Bild-Modell -- mit den laut Plan
     erwarteten Titeln als Hilfestellung fuer die Erkennung."""
     with pool.connection() as con, con.cursor() as cur:
@@ -3777,10 +3820,14 @@ EINSTELLUNGEN = [
     # (schluessel, default, geheim)
     ("ki_anbieter", "mac-cli", False),
     ("ki_modell", "", False),
+    ("ki_anbieter_regal", "", False),     # leer = wie Cover
+    ("ki_modell_regal", "", False),
     ("ki_key_anthropic", "", True),
     ("ki_key_openai", "", True),
     ("ki_key_google", "", True),
     ("ollama_url", "http://127.0.0.1:11434", False),
+    ("mlx_url", "http://127.0.0.1:8765", False),
+    ("ki_key_mlx", "", True),             # optional, wenn der MLX-Server --api-key nutzt
     ("ocr_weg", "tesseract", False),
     ("prompt_cover", "", False),
     ("prompt_regal", "", False),
@@ -3843,19 +3890,40 @@ def einstellungen_schreiben(nutzlast: dict):
     return {"ok": True}
 
 
-def _ki_cfg(cur):
-    """Provider-Konfiguration fuer ki.vision() aus den Einstellungen bauen.
-    Waehlt den passenden API-Key je nach Anbieter aus."""
-    anbieter = _setting(cur, "ki_anbieter") or "mac-cli"
-    key_feld = {"anthropic": "ki_key_anthropic",
-                "openai": "ki_key_openai",
-                "google": "ki_key_google"}.get(anbieter)
-    return {
-        "anbieter": anbieter,
-        "modell": _setting(cur, "ki_modell") or "",
-        "key": (_setting(cur, key_feld) or "") if key_feld else "",
-        "ollama_url": _setting(cur, "ollama_url") or "http://127.0.0.1:11434",
-    }
+def _ki_cfg(cur, zweck):
+    """Provider-Konfiguration fuer EINE Aufgabe (ki.KI_ZWECKE) aus den Einstellungen.
+    Jede Aufgabe hat ihre eigene Einstellung -- keine Black-Box."""
+    import ki
+    return ki.cfg_fuer(zweck, lambda k: _setting(cur, k))
+
+
+def _mac_worker_zustaendig(zweck) -> bool:
+    """Der Mac-Worker (Apple Vision + Claude-CLI) arbeitet nur, wenn die Aufgabe auf
+    'mac-cli' steht. Sonst erledigt der Container sie -- beide gleichzeitig wuerden
+    sich dieselben Faelle wegschnappen."""
+    with pool.connection() as con, con.cursor() as cur:
+        return _ki_cfg(cur, zweck)["anbieter"] == "mac-cli"
+
+
+@app.get("/api/ki_uebersicht")
+def ki_uebersicht():
+    """Welche KI macht was: Aufgabe -> Einstellung -> wirksamer Anbieter/Modell."""
+    import ki
+    with pool.connection() as con, con.cursor() as cur:
+        aus = []
+        for zweck, (a_feld, m_feld, text) in ki.KI_ZWECKE.items():
+            c = _ki_cfg(cur, zweck)
+            aus.append({"zweck": zweck, "aufgabe": text,
+                        "einstellung": [a_feld, m_feld],
+                        "anbieter": c["anbieter"],
+                        "modell": c["modell"] or ki.STANDARD_MODELL.get(c["anbieter"], ""),
+                        "standard": not c["modell"]})
+    # Aufgaben, die (noch) nur der externe Mac-Worker kann -- sichtbar, aber nicht umstellbar.
+    for aufgabe in ("Wunschliste: Foto erkennen", "Blog: Text schreiben"):
+        aus.append({"zweck": None, "aufgabe": aufgabe, "einstellung": [],
+                    "anbieter": "mac-cli", "modell": "Claude-CLI auf dem Mac", "standard": False,
+                    "nur_mac_worker": True})
+    return aus
 
 
 @app.get("/api/ki_anbieter")
@@ -3872,10 +3940,24 @@ def ki_test():
     Schickt ein 1x1-Testbild an das Modell und meldet ok/Fehler zurueck."""
     import ki
     with pool.connection() as con, con.cursor() as cur:
-        cfg = _ki_cfg(cur)
-    erg = ki.test_verbindung(cfg)
-    erg["anbieter"] = cfg["anbieter"]
-    return erg
+        cfgs = [_ki_cfg(cur, z) for z in ki.KI_ZWECKE]
+    ergebnisse, gesehen = [], set()
+    for cfg in cfgs:
+        schluessel = (cfg["anbieter"], cfg["modell"], cfg["mlx_url"], cfg["ollama_url"])
+        if cfg["anbieter"] == "mac-cli":
+            ergebnisse.append({"ok": True, "zweck": cfg["zweck"], "anbieter": "mac-cli", "modell": "",
+                               "antwort": "läuft über den externen Mac-Worker, im Container nicht prüfbar"})
+            continue
+        if cfg["anbieter"] == "keine" or schluessel in gesehen:
+            continue
+        gesehen.add(schluessel)
+        e = ki.test_verbindung(cfg)
+        e["anbieter"], e["zweck"] = cfg["anbieter"], cfg["zweck"]
+        ergebnisse.append(e)
+    if not ergebnisse:
+        return {"ok": True, "anbieter": "keine", "modell": "", "antwort": "keine KI eingestellt", "tests": []}
+    # erstes Ergebnis oben (Kompatibilitaet zur alten Anzeige), alle in "tests"
+    return {**ergebnisse[0], "ok": all(e["ok"] for e in ergebnisse), "tests": ergebnisse}
 
 
 @app.post("/api/halter_anlegen")

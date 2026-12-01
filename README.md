@@ -75,10 +75,12 @@ Dann am iPhone `https://<deine-server-ip>:5445` öffnen und das Zertifikat insta
 Im **Einstellungs-Menü** (Reiter *Pflege*) wählst du, wie erkannt wird:
 
 1. **Keine KI** — Barcode-Decoder (zbar, EAN → jpc.de/UPCitemdb) plus OCR (Tesseract) und Textabgleich gegen TMDB. Kostenlos, kein Schlüssel nötig. Ein lesbarer Rückseiten-Barcode liefert den zuverlässigsten Treffer; reines OCR ist bei stilisierten Covern schwächer.
-2. **Eigene KI** — Anthropic (Claude), OpenAI (GPT), Google (Gemini) oder ein lokales **Ollama**-Modell. Du hinterlegst deinen API-Key (bzw. nur die Ollama-URL), der Container macht die Bilderkennung selbst. Ein Knopf **"KI-Verbindung testen"** prüft die Einrichtung.
+2. **Eigene KI** — Anthropic (Claude), OpenAI (GPT), Google (Gemini), ein lokales **Ollama**-Modell oder ein **MLX-Server auf einem Apple-Silicon-Mac** (z. B. ein Mac mini, der eh rumsteht). Du hinterlegst deinen API-Key bzw. nur die URL, der Container macht die Bilderkennung selbst. Ein Knopf **"KI-Verbindung testen"** prüft die Einrichtung.
+
+   **Empfehlung lokal bei 16 GB RAM: Qwen3-VL 8B** — als MLX (`mlx-community/Qwen3-VL-8B-Instruct-4bit`) oder Ollama (`qwen3-vl:8b`). Im Test mit 100 echten Hüllenfotos (Mac mini M4, 16 GB) erkannte es **86 von 100** Filmen richtig, bei rund 13 s pro Hülle und 6,8 GB Speicher. Zum Vergleich: Gemma 3 12B 73, Qwen2.5-VL 7B 52. Details in `docs/bilderkennung.md`.
 3. **Mac-CLI (für Nerds)** — wer einen Mac und ein Claude-Abo hat, kann Apple Vision (OCR) + die Claude Code CLI als externen Worker nutzen und spart die API-Kosten. Details in `docs/bilderkennung.md`.
 
-Die Prompts sind im Einstellungs-Menü frei anpassbar.
+Die Prompts sind im Einstellungs-Menü frei anpassbar. **Hülle erkennen** und **Regalbrett lesen** haben je eine eigene Einstellung für Anbieter und Modell, eine Übersicht zeigt, welche KI was macht.
 
 ## Konfiguration
 
